@@ -1,5 +1,40 @@
 # Cambios
 
+## 2.1.8
+
+- Las teles con navegador viejo ya no deberían quedar con la pantalla en blanco: la página de la tele usa solo lo que esos navegadores entienden, y si no tienen la conexión habitual pregunta seguido qué hay al aire. Si algo falla, la tele muestra qué fue.
+- En las teles viejas los textos largos ya no se salen de la pantalla ni tapan la referencia, y los fondos en degradé se ven como en la PC.
+- Si una tele no sabe reproducir videos, ese video no se ve, pero la pantalla ya no queda trabada en lo que sigue.
+- En la tele alcanza con escribir la IP, sin los dos puntos ni el número. Si otro programa usa ese lugar (por ejemplo Holyrics abierto a la vez), Transmisión muestra la dirección con el puerto, como antes. Si un antivirus o una VPN traba la IP sola, abajo figura también la dirección con el puerto, y los QR usan siempre esa.
+- En la app del celular, al poner la IP a mano el teclado deja escribir letras y dos puntos.
+- En la app del celular, al importar todo se abre el explorador de archivos, y no solo las fotos y los videos.
+
+## 2.1.7
+
+- El instalador muestra los términos y condiciones de uso antes de instalar: la licencia libre del programa, los derechos de autor de letras y Biblias, el cuidado de los datos personales y de la imagen de las personas, y lo que hace con el firewall y las actualizaciones. También quedan en la carpeta del programa.
+
+## 2.1.6
+
+- Los videos grabados con el celular ahora se ven en cualquier tele: al agregarlos se convierten solos a un formato que todas reproducen (y quedan mucho más livianos). Los que ya estaban cargados se convierten al abrir el programa. Mientras tanto, en Medios aparece el cartel "Convirtiendo para la tele…".
+
+## 2.1.5
+
+- La letra con contorno ya no se ve toda negra en las teles que todavía fallaban: el contorno se dibuja de otra forma, que todo navegador pinta por debajo de la letra. También quedan más prolijas las puntas de letras como la A y la R.
+
+## 2.1.4
+
+- El contorno de las letras ya no las tapa en las teles con navegador viejo: antes la letra podía verse toda negra. Ahora el contorno va siempre por debajo de la letra.
+
+## 2.1.3
+
+- Al importar canciones se saltean las que ya están: mismo título, aunque cambien tildes, mayúsculas o signos, o la misma letra con otro título. El aviso dice cuántas ya estaban y no se cargaron.
+
+## 2.1.2
+
+- La barra de atajos de arriba ya no se corta: deja lugar para los botones de minimizar, maximizar y cerrar, y en pantalla completa usa todo el ancho.
+- La barra de atajos ya no muestra los números de Ctrl, para que entren más atajos.
+- Al terminar de instalar se puede elegir si crear un acceso directo en el escritorio.
+
 ## 2.1.1
 
 - "Reiniciar e instalar" ya actualiza al primer intento: antes a veces había que tocarlo dos veces.
