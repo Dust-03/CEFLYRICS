@@ -1,0 +1,19 @@
+[package]
+name = "ceflyrics-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ceflyrics-core = { path = "../ceflyrics-core" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+encoding_rs.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

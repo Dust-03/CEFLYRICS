@@ -1,0 +1,105 @@
+.panel.s-datos {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+section.s-datos {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+h3.s-datos,
+p.s-datos {
+  margin: 0;
+}
+
+h3.s-datos {
+  font-size: 15px;
+}
+
+p.s-datos,
+.legal.s-datos {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.warning.s-datos {
+  color: var(--live);
+}
+
+.actions.s-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.actions.s-datos button:where(.s-datos) {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.fields.s-datos {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.legal.s-datos {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.legal.s-datos input:where(.s-datos) {
+  flex: none;
+  margin-top: 2px;
+}
+
+ul.s-datos {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+section.s-datos ul:where(.s-datos) li:where(.s-datos) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+section.s-datos ul:where(.s-datos) li:where(.s-datos) span:where(.s-datos) {
+  margin-right: auto;
+}
+
+section.s-datos ul:where(.s-datos) button:where(.s-datos) {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.result.s-datos {
+  padding: 8px 12px;
+  font-size: 13px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+.result.s-datos p:where(.s-datos) {
+  color: var(--text);
+}
+
+.result.s-datos ul:where(.s-datos) {
+  margin-top: 6px;
+  color: var(--muted);
+}

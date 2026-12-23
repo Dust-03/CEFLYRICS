@@ -1,0 +1,45 @@
+.pair.s-vincular {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 340px;
+  padding: 48px 20px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+h1.s-vincular {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+p.s-vincular {
+  margin: 0;
+  color: var(--muted);
+}
+
+input.s-vincular {
+  box-sizing: border-box;
+  width: 100%;
+  font-size: 34px;
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: 0.2em;
+  background: var(--surface);
+}
+
+input.name.s-vincular {
+  font-size: 18px;
+  letter-spacing: normal;
+}
+
+button.s-vincular {
+  padding: 12px;
+  font-size: 17px;
+  border-radius: var(--radius-lg);
+}
+
+.error.s-vincular {
+  color: var(--live);
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: http://cef-media.localhost; media-src 'self' http://cef-media.localhost"
+    />
+    <title>CEFLYRICS · Salida</title>
+    <link rel="stylesheet" href="./motor.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        cursor: none;
+      }
+    </style>
+    <script type="module" src="./motor.js"></script>
+    <script type="module" src="./output.js"></script>
+  </head>
+  <body>
+    <div id="stage"></div>
+  </body>
+</html>

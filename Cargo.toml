@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = ["crates/ceflyrics-core", "crates/ceflyrics-store", "crates/ceflyrics-lan", "crates/ceflyrics-app", "crates/ceflyrics-ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+repository = "https://github.com/Dust-03/CEFLYRICS"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+unicode-normalization = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "wasmbind"] }
+rusqlite = { version = "0.44", features = ["bundled-full"] }
+sha2 = "0.10"
+thiserror = "2"
+encoding_rs = "0.8"
+
+
+[profile.dev]
+debug = 1
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# Las pantallas viajan por Wi-Fi al celular: chicas antes que rápidas.
+[profile.pantallas]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

@@ -1,0 +1,179 @@
+.splash.s-inicio {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 46%, #18233f 0%, #05070d 62%);
+  animation: s-inicio-leave 0.45s ease 2.6s forwards;
+}
+
+.splash.skipped.s-inicio {
+  animation: s-inicio-skip 0.2s ease forwards;
+}
+
+.logo.s-inicio {
+  width: min(86vw, 780px);
+  overflow: visible;
+  animation: s-inicio-approach 3s ease-out both;
+}
+
+.brush.s-inicio {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 560;
+  stroke-dasharray: 1 1;
+  animation: s-inicio-draw 1.1s cubic-bezier(0.55, 0, 0.25, 1) 0.15s both;
+}
+
+.orbit.s-inicio {
+  transform-origin: 1412px 1417px;
+  animation:
+    s-inicio-orbit 1.1s cubic-bezier(0.55, 0, 0.25, 1) 0.15s both,
+    s-inicio-appear 0.25s ease-out both;
+}
+
+.comet.s-inicio {
+  animation: s-inicio-comet 1.35s linear 0.1s both;
+}
+
+.gold.s-inicio {
+  animation: s-inicio-cool 0.7s ease 1.25s both;
+}
+
+.white.s-inicio {
+  fill: #fff;
+}
+
+.wipe.s-inicio {
+  animation: s-inicio-wipe 0.6s ease-in-out 0.8s both;
+}
+
+.pulse.s-inicio {
+  fill: none;
+  stroke: #ffdf9a;
+  stroke-width: 22;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: s-inicio-pulse 0.55s ease-out 1.2s forwards;
+}
+
+.letter.s-inicio {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: s-inicio-rise 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation-delay: calc(1.25s + var(--order) * 70ms);
+}
+
+.shine.s-inicio {
+  animation: s-inicio-shine 0.7s ease-in-out 1.9s both;
+}
+
+@keyframes s-inicio-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes s-inicio-orbit {
+  from {
+    transform: rotate(-346deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes s-inicio-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes s-inicio-comet {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes s-inicio-cool {
+  from {
+    fill: #f2b544;
+  }
+  to {
+    fill: #fff;
+  }
+}
+
+@keyframes s-inicio-wipe {
+  from {
+    transform: translateX(-2900px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes s-inicio-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes s-inicio-rise {
+  from {
+    opacity: 0;
+    transform: translateY(260px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes s-inicio-shine {
+  from {
+    transform: translateX(0) skewX(-18deg);
+  }
+  to {
+    transform: translateX(8800px) skewX(-18deg);
+  }
+}
+
+@keyframes s-inicio-approach {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes s-inicio-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes s-inicio-skip {
+  to {
+    opacity: 0;
+  }
+}

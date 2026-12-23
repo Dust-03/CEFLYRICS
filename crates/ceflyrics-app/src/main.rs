@@ -1,0 +1,105 @@
+//! El programa de escritorio. Port de `src/main/index.ts`: arma las ventanas, los datos y la red.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod methods;
+mod updates;
+mod windows;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use app::App;
+use serde_json::Value;
+use tauri::{Manager, RunEvent, State, WindowEvent};
+
+type Shared = Arc<App>;
+
+/// Sin instalar, los datos quedan en el proyecto y no en el perfil del usuario.
+fn user_data() -> PathBuf {
+    if let Some(folder) = std::env::var_os("CEF_USER_DATA") {
+        return folder.into();
+    }
+    if cfg!(debug_assertions) {
+        return concat!(env!("CARGO_MANIFEST_DIR"), "/../../userdata").into();
+    }
+    // La misma carpeta que usaba la versión de Electron.
+    PathBuf::from(std::env::var_os("APPDATA").expect("Windows siempre define APPDATA")).join("ceflyrics")
+}
+
+/// Lo que acompaña al programa: biblias de fábrica, FFmpeg, la app del celular y las páginas de la red.
+fn resources() -> PathBuf {
+    let installed = std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join("resources")))
+        .filter(|folder| folder.is_dir());
+    if cfg!(debug_assertions) {
+        installed.unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../out-rust/recursos").into())
+    } else {
+        installed.expect("Falta la carpeta resources junto al programa")
+    }
+}
+
+// Pedidos de las pantallas. Pueden tardar (diálogos, copias), así que van aparte de la ventana.
+#[tauri::command]
+async fn call(app: State<'_, Shared>, method: String, args: Vec<Value>) -> Result<String, String> {
+    let app = app.inner().clone();
+    let run = move || app.call(&method, &app::from_window(args)).map(|value| app::to_window(&value));
+    tauri::async_runtime::spawn_blocking(run).await.map_err(|error| error.to_string())?
+}
+
+// En el hilo de la ventana, no en segundo plano: dos cambios seguidos tienen que salir en su orden.
+#[tauri::command]
+fn dispatch(app: State<'_, Shared>, action: Value) {
+    app.dispatch_value(&app::from_window(action));
+}
+
+#[tauri::command]
+fn window_action(window: tauri::WebviewWindow, action: &str) {
+    windows::window_action(&window, action);
+}
+
+fn main() {
+    let user_data = user_data();
+    std::fs::create_dir_all(&user_data).expect("No se pudo crear la carpeta de datos");
+
+    let mut context = tauri::generate_context!();
+    // Una sola instancia por carpeta de datos: dos escribirían la misma base y pelearían por el puerto.
+    if std::env::var_os("CEF_USER_DATA").is_some() {
+        let folder = user_data.to_string_lossy().replace(|ch: char| !ch.is_ascii_alphanumeric(), "-");
+        context.config_mut().identifier = format!("ar.ceflyrics.app.{folder}");
+    }
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|handle, _args, _folder| windows::focus_operator(handle)))
+        .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol(
+            ceflyrics_core::media::MEDIA_SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().state::<Shared>().inner().clone();
+                tauri::async_runtime::spawn_blocking(move || responder.respond(app.serve_media(&request)));
+            },
+        )
+        .invoke_handler(tauri::generate_handler![call, dispatch, window_action])
+        .setup(move |tauri_app| {
+            let app = App::open(tauri_app.handle(), user_data, resources())?;
+            tauri_app.manage(app.clone());
+            app.start();
+            windows::create_operator(&app)?;
+            windows::start_output(&app);
+            updates::start(&app);
+            Ok(())
+        })
+        .build(context)
+        .expect("No se pudo abrir CEFLYRICS");
+
+    app.run(|handle, event| match event {
+        // La salida sola no sirve: al cerrar la consola se cierra todo.
+        RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == windows::OPERATOR => {
+            handle.exit(0)
+        }
+        RunEvent::Exit => handle.state::<Shared>().stop(),
+        _ => {}
+    });
+}

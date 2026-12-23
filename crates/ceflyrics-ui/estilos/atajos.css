@@ -1,0 +1,149 @@
+.panel.s-atajos {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.filters.s-atajos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.hint.s-atajos {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.filters.s-atajos button:where(.s-atajos) {
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.filters.s-atajos button.active:where(.s-atajos) {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.grid.s-atajos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.card.s-atajos {
+  position: relative;
+  user-select: none;
+}
+
+.card.dragging.s-atajos {
+  z-index: 1;
+  cursor: grabbing;
+  opacity: 0.75;
+  transform: scale(1.03);
+}
+
+.card.dragging.s-atajos .open:where(.s-atajos) {
+  cursor: grabbing;
+  border-color: var(--accent);
+}
+
+.open.s-atajos {
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  text-align: left;
+}
+
+.card.on-air.s-atajos .open:where(.s-atajos) {
+  border-color: var(--live);
+}
+
+img.s-atajos,
+video.s-atajos,
+.text.s-atajos {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+}
+
+img.s-atajos,
+video.s-atajos {
+  object-fit: cover;
+  background: #000;
+}
+
+.text.s-atajos {
+  display: block;
+  padding: 34px 8px 6px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: pre-line;
+  background: var(--bg);
+  /* Un texto largo se desvanece en vez de cortarse a media línea. */
+  mask-image: linear-gradient(#000 72%, transparent 96%);
+}
+
+.foot.s-atajos {
+  display: grid;
+  min-width: 0;
+  padding: 0 3px 2px;
+}
+
+.foot.s-atajos small:where(.s-atajos) {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.foot.s-atajos strong:where(.s-atajos) {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+kbd.s-atajos {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 20px;
+  padding: 1px 5px;
+  font: 650 12px var(--font-ui);
+  color: #fff;
+  border: 0;
+  text-align: center;
+  background: rgb(0 0 0 / 0.65);
+  border-radius: 4px;
+}
+
+.remove.s-atajos {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  line-height: 1;
+  color: #fff;
+  background: rgb(0 0 0 / 0.65);
+  border-color: transparent;
+}
+
+.empty.s-atajos {
+  grid-column: 1 / -1;
+  padding: 32px 12px;
+  color: var(--muted);
+  text-align: center;
+}

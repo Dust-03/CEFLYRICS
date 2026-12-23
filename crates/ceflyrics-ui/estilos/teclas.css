@@ -1,0 +1,90 @@
+.keys-panel.s-teclas {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  max-width: 820px;
+  container-type: inline-size;
+}
+
+h3.s-teclas {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+header.s-teclas p:where(.s-teclas) {
+  margin: 0;
+  max-width: 64ch;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.rows.s-teclas {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row.s-teclas {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.4fr);
+  gap: 14px;
+  align-items: end;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+/* La tapa del botón tal como queda debajo de Al aire. */
+.preview.s-teclas {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+label.s-teclas {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+label.s-teclas input:where(.s-teclas),
+label.s-teclas select:where(.s-teclas) {
+  width: 100%;
+  min-width: 0;
+}
+
+footer.s-teclas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+@container (max-width: 560px) {
+  .row.s-teclas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .preview.s-teclas {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

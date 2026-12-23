@@ -1,0 +1,418 @@
+use ceflyrics_core::api::{Song, SongInput, SongSummary};
+use ceflyrics_core::song_text::{label_name, to_song_text};
+use ceflyrics_core::state::Slide;
+use gloo_timers::callback::Timeout;
+use leptos::html;
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use serde_json::{Value, json};
+use web_sys::{ScrollIntoViewOptions, ScrollLogicalPosition};
+
+use super::{Console, ItemKind, PreviewItem, Tab};
+use crate::bridge::{self, call};
+
+macro_rules! v { ($($t:tt)*) => { view! { class = "s-canciones", $($t)* } }; }
+
+const EXAMPLE: &str =
+    "Verso 1\nPrimera estrofa de la canción\n\nCoro\nEl coro va en su propio bloque\n// Nota solo para el retorno";
+
+/// Trae a la vista el elemento elegido de una lista, si no se ve.
+pub fn scroll_to(list: NodeRef<html::Ol>, index: Option<usize>) {
+    let item = index.and_then(|index| list.get_untracked()?.children().item(index as u32));
+    if let Some(item) = item {
+        let options = ScrollIntoViewOptions::new();
+        options.set_block(ScrollLogicalPosition::Nearest);
+        item.scroll_into_view_with_scroll_into_view_options(&options);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Songs {
+    console: Console,
+    query: RwSignal<String>,
+    songs: RwSignal<Vec<SongSummary>>,
+    song: RwSignal<Option<Song>>,
+    selected: RwSignal<Option<usize>>,
+    /// La letra que se está escribiendo, si hay una.
+    form: RwSignal<Option<SongInput>>,
+    confirm_delete: RwSignal<bool>,
+    error: RwSignal<String>,
+    slides: NodeRef<html::Ol>,
+    typing: StoredValue<Option<Timeout>, LocalStorage>,
+}
+
+impl Songs {
+    async fn refresh(self) {
+        self.typing.set_value(None);
+        bridge::load(self.songs, "songs.list", json!([self.query.get_untracked()])).await;
+    }
+
+    async fn open(self, id: i64) {
+        self.song.set(call("songs.get", json!([id])).await.unwrap_or(None));
+        self.selected.set(None);
+        self.form.set(None);
+        self.confirm_delete.set(false);
+    }
+
+    fn go_home(self) {
+        // Una letra a medio escribir no se pierde por tocar el menú.
+        if self.form.with_untracked(Option::is_some) {
+            return;
+        }
+        self.song.set(None);
+        self.selected.set(None);
+        self.confirm_delete.set(false);
+        self.query.set(String::new());
+        spawn_local(self.refresh());
+    }
+
+    fn edit(self, form: SongInput) {
+        self.error.set(String::new());
+        self.form.set(Some(form));
+    }
+
+    fn save(self) {
+        let Some(form) = self.form.get_untracked() else { return };
+        spawn_local(async move {
+            match call::<i64>("songs.save", json!([form])).await {
+                Ok(id) => {
+                    self.refresh().await;
+                    self.open(id).await;
+                    self.console.load_shortcuts();
+                }
+                Err(error) => self.error.set(error),
+            }
+        });
+    }
+
+    fn remove(self) {
+        let Some(id) = self.song.with_untracked(|song| song.as_ref().map(|song| song.id)) else { return };
+        spawn_local(async move {
+            if let Err(error) = call::<Value>("songs.remove", json!([id])).await {
+                leptos::logging::error!("{error}");
+                return;
+            }
+            self.song.set(None);
+            self.confirm_delete.set(false);
+            self.refresh().await;
+            self.console.load_shortcuts();
+        });
+    }
+
+    fn item(self, index: usize) -> Option<PreviewItem> {
+        self.song.with_untracked(|song| {
+            let song = song.as_ref()?;
+            Some(PreviewItem {
+                kind: ItemKind::Song,
+                key: Some(format!("song:{}:{index}", song.id)),
+                slide: Slide {
+                    body: song.slides.get(index)?.text.clone(),
+                    title: String::new(),
+                    theme: None,
+                    media: None,
+                },
+            })
+        })
+    }
+
+    fn select(self, index: usize) {
+        self.selected.set(Some(index));
+        if let Some(item) = self.item(index) {
+            self.console.show_preview(item);
+        }
+        scroll_to(self.slides, Some(index));
+    }
+
+    fn to_air(self, index: usize) {
+        if let Some(item) = self.item(index) {
+            self.console.send_to_air(item);
+        }
+    }
+
+    // Si la que se deja está al aire, la que sigue también sale.
+    fn move_slide(self, forward: bool) {
+        let count = self.song.with_untracked(|song| song.as_ref().map_or(0, |song| song.slides.len()));
+        if count == 0 {
+            return;
+        }
+        let selected = self.selected.get_untracked();
+        let next = match (selected, forward) {
+            (None, _) => 0,
+            (Some(index), true) => (index + 1).min(count - 1),
+            (Some(index), false) => index.saturating_sub(1),
+        };
+        if Some(next) == selected {
+            return;
+        }
+        let key = selected.and_then(|index| self.item(index)?.key);
+        let follows_air = key.is_some_and(|key| untrack(|| self.console.is_on_air(&key)));
+        self.select(next);
+        if follows_air {
+            self.to_air(next);
+        }
+    }
+
+    fn on_key(self, event: web_sys::KeyboardEvent) {
+        match event.key().as_str() {
+            key @ ("ArrowDown" | "ArrowRight" | "ArrowUp" | "ArrowLeft") => {
+                event.prevent_default();
+                self.move_slide(key == "ArrowDown" || key == "ArrowRight");
+            }
+            "Enter" => {
+                if let Some(index) = self.selected.get_untracked() {
+                    event.prevent_default();
+                    self.to_air(index);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[component]
+pub fn SongsPanel() -> impl IntoView {
+    let console = expect_context::<Console>();
+    let state = Songs {
+        console,
+        query: RwSignal::new(String::new()),
+        songs: RwSignal::new(Vec::new()),
+        song: RwSignal::new(None),
+        selected: RwSignal::new(None),
+        form: RwSignal::new(None),
+        confirm_delete: RwSignal::new(false),
+        error: RwSignal::new(String::new()),
+        slides: NodeRef::new(),
+        typing: StoredValue::new_local(None),
+    };
+    let Songs { query, songs, song, form, .. } = state;
+    // Al importar cambia todo: se cierra lo abierto y se vuelve a pedir la lista.
+    Effect::new(move |_| {
+        console.library_rev.track();
+        song.set(None);
+        spawn_local(state.refresh());
+    });
+    console.on_home(Tab::Songs, move || state.go_home());
+    // Un atajo puede pedir abrir una canción desde otro menú.
+    Effect::new(move |_| {
+        if let Some(id) = console.open_song.get() {
+            console.open_song.set(None);
+            spawn_local(state.open(id));
+        }
+    });
+
+    let list = move || {
+        let items = songs.get();
+        if items.is_empty() {
+            let message = move || {
+                if query.with(String::is_empty) {
+                    "Todavía no hay canciones"
+                } else {
+                    "No hay canciones con esa búsqueda"
+                }
+            };
+            return v! { <li class="empty">{message}</li> }.into_any();
+        }
+        items
+            .into_iter()
+            .map(|item| {
+                let id = item.id;
+                let active = move || song.with(|song| song.as_ref().is_some_and(|song| song.id == id));
+                v! {
+                    <li>
+                        <button class="song" class:active=active on:click=move |_| spawn_local(state.open(id))>
+                            <strong>{item.title}</strong>
+                            {(!item.author.is_empty()).then(|| v! { <small>{item.author}</small> })}
+                        </button>
+                    </li>
+                }
+            })
+            .collect_view()
+            .into_any()
+    };
+    let is_editing = Memo::new(move |_| form.with(Option::is_some));
+
+    v! {
+        <div class="panel">
+            <div class="list">
+                <button
+                    id="cancion-nueva"
+                    class="primary"
+                    on:click=move |_| {
+                        song.set(None);
+                        state.edit(SongInput { id: None, title: String::new(), author: String::new(), text: String::new() });
+                    }
+                >
+                    "+ Nueva canción"
+                </button>
+                <input
+                    id="cancion-buscar"
+                    type="search"
+                    placeholder="Buscar por título o letra"
+                    prop:value=query
+                    on:input:target=move |event| {
+                        query.set(event.target().value());
+                        state.typing.set_value(Some(Timeout::new(90, move || spawn_local(state.refresh()))));
+                    }
+                />
+                <ul>{list}</ul>
+            </div>
+
+            <div class="detail">
+                {move || {
+                    if is_editing.get() {
+                        view! { <SongForm state=state /> }.into_any()
+                    } else if let Some(song) = song.get() {
+                        view! { <SongSlides state=state song=song /> }.into_any()
+                    } else {
+                        v! {
+                            <div class="welcome">
+                                <p>"Elegí una canción de la lista, o agregá una nueva pegando la letra."</p>
+                            </div>
+                        }
+                            .into_any()
+                    }
+                }}
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn SongForm(state: Songs) -> impl IntoView {
+    let Songs { form, error, .. } = state;
+    let start = form.get_untracked().unwrap_or(SongInput {
+        id: None,
+        title: String::new(),
+        author: String::new(),
+        text: String::new(),
+    });
+    let set = move |change: Box<dyn FnOnce(&mut SongInput)>| {
+        form.update_untracked(|form| {
+            if let Some(form) = form {
+                change(form);
+            }
+        });
+    };
+    v! {
+        <div class="form">
+            <h2>{if start.id.is_some() { "Editar canción" } else { "Nueva canción" }}</h2>
+            <input
+                id="cancion-titulo"
+                type="text"
+                placeholder="Título"
+                prop:value=start.title
+                on:input:target=move |event| set(Box::new(move |form| form.title = event.target().value()))
+            />
+            <input
+                id="cancion-autor"
+                type="text"
+                placeholder="Autor (opcional)"
+                prop:value=start.author
+                on:input:target=move |event| set(Box::new(move |form| form.author = event.target().value()))
+            />
+            <textarea
+                id="cancion-letra"
+                placeholder=EXAMPLE
+                prop:value=start.text
+                on:input:target=move |event| set(Box::new(move |form| form.text = event.target().value()))
+            ></textarea>
+            <p class="hint">
+                "Dejá una línea en blanco entre diapositivas. Podés empezar un bloque con Coro, Verso 2 o Puente. Las líneas con // solo se ven en el retorno."
+            </p>
+            {move || {
+                let error = error.get();
+                (!error.is_empty()).then(|| v! { <p id="cancion-error" class="error">{error}</p> })
+            }}
+            <div class="actions">
+                <button id="cancion-guardar" class="primary" on:click=move |_| state.save()>"Guardar"</button>
+                <button on:click=move |_| form.set(None)>"Cancelar"</button>
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn SongSlides(state: Songs, song: Song) -> impl IntoView {
+    let Songs { console, selected, confirm_delete, .. } = state;
+    let reference = StoredValue::new(format!("song:{}", song.id));
+    let is_saved = move || reference.with_value(|reference| console.is_saved(reference));
+    let last = song.slides.len().saturating_sub(1);
+    let form = SongInput {
+        id: Some(song.id),
+        title: song.title.clone(),
+        author: song.author.clone(),
+        text: to_song_text(&song.slides),
+    };
+    let slides = song
+        .slides
+        .iter()
+        .enumerate()
+        .map(|(index, slide)| {
+            let key = format!("song:{}:{index}", song.id);
+            v! {
+                <li class:selected=move || selected.get() == Some(index) class:on-air=move || console.is_on_air(&key)>
+                    <button class="slide" on:click=move |_| state.select(index) on:dblclick=move |_| state.to_air(index)>
+                        <span class="label">{label_name(&slide.label)}</span>
+                        <span class="text">{slide.text.clone()}</span>
+                    </button>
+                </li>
+            }
+        })
+        .collect_view();
+    let delete = move || {
+        if confirm_delete.get() {
+            v! {
+                <button id="cancion-borrar-si" class="live" on:click=move |_| state.remove()>"Sí, borrar"</button>
+                <button on:click=move |_| confirm_delete.set(false)>"No"</button>
+            }
+            .into_any()
+        } else {
+            v! { <button id="cancion-borrar" on:click=move |_| confirm_delete.set(true)>"Borrar"</button> }.into_any()
+        }
+    };
+
+    v! {
+        <div class="head">
+            <div>
+                <h3>{song.title.clone()}</h3>
+                {(!song.author.is_empty()).then(|| v! { <small>{song.author.clone()}</small> })}
+            </div>
+            <div class="head-tools">
+                <div class="slide-navigation" aria-label="Navegar diapositivas">
+                    <button
+                        id="cancion-anterior"
+                        aria-label="Diapositiva anterior"
+                        title="Anterior (←)"
+                        disabled=move || selected.get().unwrap_or(0) == 0
+                        on:click=move |_| state.move_slide(false)
+                    >
+                        "←"
+                    </button>
+                    <button
+                        id="cancion-siguiente"
+                        aria-label="Diapositiva siguiente"
+                        title="Siguiente (→)"
+                        disabled=move || selected.get().is_some_and(|index| index >= last)
+                        on:click=move |_| state.move_slide(true)
+                    >
+                        "→"
+                    </button>
+                </div>
+                <div class="actions">
+                    <button
+                        id="cancion-atajo"
+                        class:primary=is_saved
+                        on:click=move |_| reference.with_value(|reference| console.toggle_shortcut(reference))
+                    >
+                        {move || if is_saved() { "★ En atajos" } else { "☆ Atajo" }}
+                    </button>
+                    <button id="cancion-editar" on:click=move |_| state.edit(form.clone())>"Editar"</button>
+                    {delete}
+                </div>
+            </div>
+        </div>
+        <ol id="cancion-diapositivas" class="slides" tabindex="0" node_ref=state.slides on:keydown=move |event| state.on_key(event)>
+            {slides}
+        </ol>
+    }
+}

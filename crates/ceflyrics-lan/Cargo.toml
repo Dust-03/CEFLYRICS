@@ -1,0 +1,27 @@
+[package]
+name = "ceflyrics-lan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ceflyrics-core = { path = "../ceflyrics-core" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+chrono.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+hyper = "1"
+hyper-util = { version = "0.1", features = ["server", "http1", "tokio", "service"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["io", "rt"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tower-service = "0.3"
+percent-encoding = "2"
+getrandom = "0.4"
+network-interface = "2"
+tempfile = "3"
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }

@@ -1,0 +1,342 @@
+/* El menú sube hasta arriba; la barra de atajos queda a su derecha, sobre el trabajo. */
+.shell.s-app {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.app.s-app {
+  display: contents;
+}
+
+.menu.s-app {
+  display: grid;
+  grid-template-rows: auto repeat(8, auto) 1fr;
+  gap: 4px;
+  padding: 10px 8px;
+  grid-row: 1 / 3;
+  grid-column: 1;
+  min-height: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+/* Con máscara, el logo toma el color del tema. */
+.logo.s-app {
+  justify-self: center;
+  width: 58px;
+  height: 58px;
+  margin: 2px 0 8px;
+  /* Sin barra arriba del menú, la ventana se arrastra desde el logo. */
+  background: var(--text);
+  mask: url('./logo-cef.svg') center / contain no-repeat;
+}
+
+.logo.s-app span:where(.s-app) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.menu.s-app button:where(.s-app) {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 2px;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.menu.s-app button:where(.s-app):hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.menu.s-app button:where(.s-app) {
+  position: relative;
+}
+
+.menu.s-app button.active:where(.s-app) {
+  font-weight: 650;
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.menu.s-app button.active:where(.s-app) svg {
+  color: var(--accent);
+}
+
+.menu.s-app button.active:where(.s-app)::before {
+  content: '';
+  position: absolute;
+  inset: 8px auto 8px -8px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 0 3px 3px 0;
+}
+
+.menu.s-app .theme:where(.s-app) {
+  align-self: end;
+  font-size: 17px;
+}
+
+main.s-app {
+  grid-row: 2;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+}
+
+main.wide.s-app {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+main.wide.s-app aside:where(.s-app) {
+  display: none;
+}
+
+.card.s-app {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.work.s-app {
+  align-content: stretch;
+  min-height: 0;
+}
+
+.pane.s-app {
+  min-height: 0;
+}
+
+.pane[hidden].s-app {
+  display: none;
+}
+
+.pane.s-app:not([hidden]) {
+  animation: s-app-pane-in 0.18s var(--ease);
+}
+
+@keyframes s-app-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Configuración: un índice a la izquierda que se lee como tal, y la sección elegida a la derecha. */
+.settings.s-app {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 18px;
+}
+
+.settings-nav.s-app {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding-right: 14px;
+  border-right: 1px solid var(--line);
+}
+
+.settings-nav.s-app h2:where(.s-app) {
+  margin: 2px 0 10px 10px;
+  font-size: 18px;
+}
+
+.settings-nav.s-app button:where(.s-app) {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 10px 10px 8px;
+  text-align: left;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.settings-nav.s-app button:where(.s-app):hover:enabled {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.settings-nav.s-app button.active:where(.s-app) {
+  color: var(--text);
+  background: var(--surface-2);
+  border-left-color: var(--accent);
+}
+
+.settings-nav.s-app button.active:where(.s-app) svg {
+  color: var(--accent);
+}
+
+.settings-nav.s-app strong:where(.s-app) {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-nav.s-app small:where(.s-app) {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  text-align: left;
+}
+
+.settings-nav.s-app .fullscreen:where(.s-app) {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  margin-top: auto;
+}
+
+.settings-body.s-app {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.text-pane.s-app {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+textarea.s-app {
+  resize: vertical;
+}
+
+aside.s-app {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.monitor.s-app {
+  display: grid;
+  gap: 8px;
+}
+
+/* El marco se enciende verde en la previa y rojo al aire: se ve sin leer nada. */
+.tally.s-app {
+  padding: 3px;
+  border: 2px solid var(--line);
+  border-radius: 11px;
+  transition: border-color 0.2s var(--ease);
+}
+
+.tally.lit.s-app {
+  border-color: var(--live);
+}
+
+.tally.preview.lit.s-app {
+  border-color: var(--preview);
+}
+
+.take.s-app {
+  padding: 10px;
+  font-size: 15px;
+}
+
+h2.on.s-app::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: var(--live);
+  border-radius: 50%;
+  animation: s-app-live-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes s-app-live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.modes.s-app {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.modes.s-app button:where(.s-app) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.status.s-app {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status.s-app button:where(.s-app) {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+#salida-resolucion.s-app {
+  display: block;
+  font-size: 12px;
+}
+
+small.s-app {
+  color: var(--muted);
+  text-align: center;
+}
+
+.version.s-app button:where(.s-app) {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  background: none;
+}
+
+.version.s-app span:where(.s-app) {
+  display: block;
+}
+
+.version.s-app .update-bar:where(.s-app) {
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.update-bar.s-app span:where(.s-app) {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.3s var(--ease);
+}

@@ -1,0 +1,208 @@
+/* Tokens de la consola. Las salidas no usan esto: lo proyectado no cambia con el modo. */
+:root {
+  color-scheme: dark;
+  /* Cabina de transmisión: azul de sala a oscuras, marfil de papel, oro de atril. */
+  --bg: #101a2e;
+  --surface: #18233a;
+  --surface-2: #202d47;
+  --line: #2a3854;
+  --text: #ece6d6;
+  --muted: #9aa3b5;
+  --accent: #f2b544;
+  --on-accent: #231803;
+  --live: #e5484d;
+  --on-live: #ffffff;
+  --preview: #3fb37f;
+  /* Los botones, un tono apenas más oscuro que las superficies. */
+  --button: color-mix(in srgb, var(--surface-2) 88%, #000);
+  --shadow: none;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --radius-lg: 12px;
+  --radius: 8px;
+  --radius-sm: 5px;
+  --font-ui: 'Figtree Variable', system-ui, sans-serif;
+  --font-text: 'Literata Variable', Georgia, serif;
+
+  --g-pentateuco: #f0a04b;
+  --g-historicos: #e0c04e;
+  --g-poeticos: #7fce7a;
+  --g-mayores: #4fc7c0;
+  --g-menores: #5eb0ee;
+  --g-evangelios: #9c95f2;
+  --g-paulinas: #ee86c2;
+  --g-generales: #f08a8a;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  /* Luz de día: blanco azulado frío, la misma tinta y el mismo oro, más oscuro para leerse. */
+  --bg: #edf2f8;
+  --surface: #fbfcfe;
+  --surface-2: #e3eaf3;
+  --line: #cbd5e3;
+  --text: #17223a;
+  --muted: #56627a;
+  --accent: #a86a08;
+  --on-accent: #ffffff;
+  --live: #cc2f35;
+  --on-live: #ffffff;
+  --preview: #1f8a5a;
+  --button: color-mix(in srgb, var(--surface-2) 94%, #17223a);
+
+  --g-pentateuco: #b8640f;
+  --g-historicos: #8f7406;
+  --g-poeticos: #2c7d33;
+  --g-mayores: #0d7f79;
+  --g-menores: #1a6cb4;
+  --g-evangelios: #5147c9;
+  --g-paulinas: #b92f85;
+  --g-generales: #c0393b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+select,
+textarea {
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  outline: none;
+}
+
+input[type='range'] {
+  padding: 0;
+  accent-color: var(--accent);
+  border: 0;
+  box-shadow: none;
+}
+
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button {
+  padding: 7px 12px;
+  background: var(--button);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease),
+    transform 0.1s var(--ease),
+    filter 0.15s var(--ease);
+}
+
+button:hover:enabled {
+  border-color: var(--accent);
+}
+
+button:active:enabled {
+  transform: scale(0.97);
+}
+
+button.primary:hover:enabled,
+button.live:hover:enabled {
+  filter: brightness(1.08);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.live {
+  font-weight: 600;
+  color: var(--on-live);
+  background: var(--live);
+  border-color: var(--live);
+}
+
+h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+/* Teclas como teclas: una tapa con borde inferior más grueso. */
+kbd {
+  display: inline-block;
+  min-width: 2.2em;
+  padding: 1px 6px;
+  font: 600 11px/1.5 var(--font-ui);
+  text-align: center;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Barras de desplazamiento finas, del color de la consola. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

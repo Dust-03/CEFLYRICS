@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CEFLYRICS",
+  "identifier": "ar.ceflyrics.app",
+  "build": { "frontendDist": "../../out-rust/web" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": { "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

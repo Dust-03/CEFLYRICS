@@ -1,0 +1,152 @@
+.panel.s-canciones {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+}
+
+.list.s-canciones {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+ul.s-canciones,
+ol.s-canciones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.song.s-canciones {
+  display: grid;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+.song.active.s-canciones {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+small.s-canciones {
+  color: var(--muted);
+}
+
+.empty.s-canciones,
+.welcome.s-canciones {
+  padding: 24px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.detail.s-canciones {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+
+.head.s-canciones {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+h3.s-canciones {
+  margin: 0;
+  font-size: 17px;
+}
+
+.actions.s-canciones {
+  display: flex;
+  gap: 6px;
+}
+
+.head-tools.s-canciones,
+.slide-navigation.s-canciones {
+  display: flex;
+  gap: 6px;
+}
+
+.slide-navigation.s-canciones button:where(.s-canciones) {
+  min-width: 34px;
+  padding: 5px;
+  font-size: 16px;
+}
+
+.form.s-canciones {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: auto auto auto minmax(120px, 1fr) auto auto;
+  gap: 8px;
+  min-height: 0;
+}
+
+textarea.s-canciones {
+  resize: none;
+  line-height: 1.4;
+}
+
+.hint.s-canciones {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.error.s-canciones {
+  margin: 0;
+  color: var(--live);
+}
+
+.slides.s-canciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 2px;
+  border-radius: var(--radius);
+}
+
+.slide.s-canciones {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  text-align: left;
+  background: var(--surface-2);
+}
+
+.label.s-canciones {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.text.s-canciones {
+  font-family: var(--font-text);
+  white-space: pre-line;
+  line-height: 1.45;
+}
+
+li.selected.s-canciones .slide:where(.s-canciones) {
+  border-color: var(--accent);
+}
+
+li.on-air.s-canciones .slide:where(.s-canciones) {
+  border-color: var(--live);
+}
+
+li.on-air.s-canciones .label:where(.s-canciones) {
+  color: var(--live);
+}

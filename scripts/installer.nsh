@@ -1,7 +1,36 @@
+; Las pantallas del programa se dibujan con WebView2, que Windows 11 y casi todos los 10 ya traen. Si
+; falta, se baja de Microsoft; sin internet se avisa, porque el programa no abriría.
+!define WEBVIEW2 "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+!macro readWebView2
+  ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WEBVIEW2}" "pv"
+  ${if} $0 == ""
+    ReadRegStr $0 HKCU "Software\${WEBVIEW2}" "pv"
+  ${endif}
+!macroend
+
+!macro installWebView2
+  !insertmacro readWebView2
+  ${if} $0 == ""
+  ${orIf} $0 == "0.0.0.0"
+    DetailPrint "Instalando WebView2 de Microsoft..."
+    inetc::get /SILENT "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$PLUGINSDIR\webview2.exe" /END
+    Pop $0
+    ${if} $0 == "OK"
+      ExecWait '"$PLUGINSDIR\webview2.exe" /silent /install'
+    ${endif}
+    !insertmacro readWebView2
+    ${if} $0 == ""
+    ${orIf} $0 == "0.0.0.0"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "A esta PC le falta WebView2, un componente de Windows, y no se pudo descargar.$\r$\n$\r$\nConectala a internet y volvé a instalar CEFLYRICS: sin eso el programa no abre." /SD IDOK
+    ${endif}
+  ${endif}
+!macroend
+
 ; Sin esta regla, si nadie responde el aviso de Windows la app queda bloqueada en silencio y las
 ; teles no llegan. Se borra primero lo que hubiera con ese nombre, porque un bloqueo le gana a un
 ; permiso. Vale para cualquier perfil de red: muchas PC tienen la red marcada como pública.
 !macro customInstall
+  !insertmacro installWebView2
   nsExec::Exec 'netsh advfirewall firewall delete rule name="CEFLYRICS"'
   Pop $0
   ; Con este nombre quedaban bloqueos de cuando el programa se escribía con i.

@@ -1,0 +1,6 @@
+.screen.s-pantalla {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  border-radius: 8px;
+}

@@ -1,0 +1,522 @@
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+.remote.s-remoto {
+  display: grid;
+  touch-action: manipulation;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  background: var(--bg);
+}
+
+header.s-remoto {
+  padding: 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.screen-row.s-remoto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 8px;
+}
+
+/* Luz de tally, como en la consola: roja mientras la salida muestra algo. */
+.preview.s-remoto {
+  min-width: 0;
+  padding: 2px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  transition: border-color 0.2s var(--ease);
+}
+
+.preview.lit.s-remoto {
+  border-color: var(--live);
+}
+
+.modes.s-remoto {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 4px;
+}
+
+/* Tapas de tecla, como los botones debajo de Al aire. */
+.modes.s-remoto button:where(.s-remoto) {
+  padding: 2px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom-width: 3px;
+}
+
+.offline.s-remoto {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--live);
+  text-align: center;
+}
+
+main.s-remoto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.search.s-remoto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+input.s-remoto,
+select.s-remoto {
+  min-height: 42px;
+  font-size: 16px;
+}
+
+h2.s-remoto {
+  margin: 2px 0;
+  font-size: 16px;
+}
+
+h3.s-remoto {
+  margin: 6px 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.back.s-remoto {
+  align-self: start;
+  padding: 6px 12px;
+}
+
+.grid.s-remoto {
+  display: grid;
+  gap: 6px;
+}
+
+.books.s-remoto {
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+}
+
+/* Como en la consola: tarjeta neutra con la franja del color de su grupo. */
+.book.s-remoto {
+  position: relative;
+  padding: 11px 4px 11px 13px;
+  font-weight: 600;
+  text-align: left;
+  background: var(--surface);
+}
+
+.book.s-remoto::after {
+  position: absolute;
+  inset: 6px auto 6px 5px;
+  width: 3px;
+  content: '';
+  background: var(--group);
+  border-radius: 2px;
+}
+
+.numbers.s-remoto {
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+}
+
+.numbers.s-remoto button:where(.s-remoto) {
+  padding: 11px 0;
+}
+
+.photos.s-remoto {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.starred.s-remoto {
+  position: relative;
+}
+
+#control-atajos.s-remoto {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dragged.s-remoto {
+  z-index: 1;
+  opacity: 0.85;
+  transform: scale(1.02);
+}
+
+.hint.s-remoto {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.starred.s-remoto .row:where(.s-remoto) {
+  padding-right: 46px;
+}
+
+.heading.s-remoto {
+  min-height: 40px;
+  padding-right: 46px;
+}
+
+.star.s-remoto {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+
+.star.s-remoto svg:where(.s-remoto) {
+  fill: none;
+}
+
+.star.saved.s-remoto {
+  color: var(--accent);
+}
+
+.star.saved.s-remoto svg:where(.s-remoto) {
+  fill: currentColor;
+}
+
+.starred.s-remoto .photo:where(.s-remoto) + .star:where(.s-remoto) {
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  border-radius: 50%;
+}
+
+.starred.s-remoto .photo:where(.s-remoto) + .star.saved:where(.s-remoto) {
+  color: var(--accent);
+}
+
+.photo.s-remoto {
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+}
+
+.photo.s-remoto img:where(.s-remoto) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo.on.s-remoto,
+.row.on.s-remoto {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+ul.s-remoto {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.row.s-remoto {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.row.s-remoto small:where(.s-remoto) {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
+.row.s-remoto small:where(.s-remoto) {
+  color: var(--accent);
+}
+
+.lyrics.s-remoto {
+  white-space: pre-line;
+}
+
+.timer.s-remoto {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.timer-head.s-remoto {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.timer-head.s-remoto div:where(.s-remoto) {
+  display: grid;
+  min-width: 0;
+}
+
+.timer-head.s-remoto small:where(.s-remoto) {
+  color: var(--muted);
+}
+
+.timer-head.s-remoto strong:where(.s-remoto) {
+  flex: none;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-actions.s-remoto {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.timer-actions.s-remoto button:where(.s-remoto) {
+  padding: 9px 2px;
+  font-size: 13px;
+}
+
+.timer-form.s-remoto {
+  display: grid;
+  gap: 8px;
+}
+
+.timer-form.s-remoto label:where(.s-remoto) {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.timer-form.s-remoto input:where(.s-remoto) {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.kinds.s-remoto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.kinds.s-remoto button:where(.s-remoto) {
+  padding: 11px 4px;
+}
+
+.upload.s-remoto {
+  display: block;
+  margin-bottom: 8px;
+  padding: 10px;
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius);
+  text-align: center;
+  cursor: pointer;
+}
+
+.upload-note.s-remoto {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.timer-error.s-remoto {
+  margin: 0;
+  color: var(--live);
+}
+
+.empty.s-remoto {
+  color: var(--muted);
+  text-align: center;
+}
+
+footer.s-remoto {
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.send.s-remoto,
+.stepper.s-remoto button:where(.s-remoto) {
+  min-height: 52px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirm.s-remoto {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.stepper.s-remoto {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 6px;
+}
+
+nav.s-remoto {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(min-content, 1fr)) 34px 34px;
+  gap: 4px;
+}
+
+/* En los celulares más angostos las seis pestañas entran enteras achicando un poco la letra. */
+@media (max-width: 360px) {
+  nav.s-remoto {
+    gap: 2px;
+  }
+
+  nav.s-remoto button:where(.s-remoto) {
+    font-size: 11px;
+  }
+}
+
+/* Datos: misma luz de tally que el aviso de la PC, oro si se lleva algo y rojo si pisa. */
+.data.s-remoto {
+  display: grid;
+  gap: 10px;
+}
+
+.data-card.s-remoto {
+  --tone: var(--accent);
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius);
+}
+
+.data-card.import.s-remoto {
+  --tone: var(--live);
+}
+
+.data-card.s-remoto h3:where(.s-remoto) {
+  margin: 0;
+  font-size: 15px;
+  color: var(--tone);
+}
+
+.data-card.s-remoto p:where(.s-remoto) {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.data-card.s-remoto strong:where(.s-remoto) {
+  color: var(--text);
+}
+
+.data-card.s-remoto .primary:where(.s-remoto),
+.pick-file.s-remoto {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.pick-file.s-remoto {
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--tone);
+  border: 1px solid var(--tone);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.pick-file.disabled.s-remoto {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.data-card.s-remoto .stepper:where(.s-remoto) button:where(.s-remoto) {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.data-note.s-remoto {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.data-note.ok.s-remoto {
+  color: var(--accent);
+}
+
+.data-note.bad.s-remoto {
+  color: var(--live);
+}
+
+.data-note.wait.s-remoto {
+  color: var(--muted);
+}
+
+nav.s-remoto button:where(.s-remoto) {
+  padding: 8px 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+nav.s-remoto button.active:where(.s-remoto) {
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+/* Celular acostado: la pantalla y los botones a la izquierda, la lista a la derecha con todo el alto. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .remote.s-remoto {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+
+  header.s-remoto,
+  footer.s-remoto {
+    grid-column: 1;
+    border: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  header.s-remoto {
+    overflow-y: auto;
+  }
+
+  main.s-remoto {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}

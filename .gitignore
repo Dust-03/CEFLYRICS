@@ -48,3 +48,8 @@ android/firma.properties
 
 # Grafo de graphify (se regenera)
 graphify-out/
+
+# Compilado de Rust
+target/
+out-rust/
+crates/ceflyrics-app/gen/schemas/

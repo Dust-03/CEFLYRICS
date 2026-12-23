@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CEFLYRICS</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none; }
+      #aviso { position: fixed; left: 20px; bottom: 20px; padding: 0.6em 1em; font: bold 24px sans-serif;
+        font-size: 2vw; color: #fff; background: #000; background: rgba(0, 0, 0, 0.7); border-radius: 0.5em; }
+      #aviso:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="aviso">Conectando…</div>
+    <noscript><p style="color: #fff">El navegador de esta tele tiene JavaScript apagado.</p></noscript>
+    <script>
+      // Si algo falla en una tele vieja se ve qué fue, en vez de una pantalla vacía.
+      window.onerror = function (message, file, line) {
+        document.getElementById('aviso').innerText = message + ' (' + line + ') ' + navigator.userAgent;
+      };
+    </script>
+    <script src="/pantalla.js"></script>
+  </body>
+</html>

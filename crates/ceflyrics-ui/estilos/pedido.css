@@ -1,0 +1,90 @@
+.backdrop.s-pedido {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+/* Como la luz de tally: oro si se lleva algo, rojo si pisa lo de esta PC. */
+.request.s-pedido {
+  --tone: var(--accent);
+  width: min(460px, 100%);
+  padding: 18px 20px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--tone);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.35);
+  animation: s-pedido-arrive 0.22s var(--ease);
+}
+
+.request.import.s-pedido {
+  --tone: var(--live);
+}
+
+.from.s-pedido {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--tone);
+}
+
+h2.s-pedido {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.detail.s-pedido {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.detail.s-pedido strong:where(.s-pedido) {
+  color: var(--text);
+}
+
+.actions.s-pedido {
+  display: grid;
+  gap: 6px;
+}
+
+.actions.s-pedido button:where(.s-pedido) {
+  padding: 9px 12px;
+  text-align: center;
+}
+
+.deny.s-pedido:hover:enabled {
+  border-color: var(--live);
+  color: var(--live);
+}
+
+.more.s-pedido {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@keyframes s-pedido-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request.s-pedido {
+    animation: none;
+  }
+}
