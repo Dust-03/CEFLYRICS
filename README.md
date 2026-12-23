@@ -70,7 +70,7 @@ Hace falta Windows 10 u 11 de 64 bits.
 1. Abrí `CEFLYRICS-Instalador-1.4.0.exe`. Como no tiene firma digital, Windows puede avisar: tocá
    **Más información** y **Ejecutar de todas formas**.
 2. Seguí los pasos y aceptá el permiso de administrador. El instalador crea la regla del firewall, y
-   no hace falta instalar nada más.
+   no hace falta instalar nada más. Si a un Windows 10 viejo le falta WebView2, lo descarga de Microsoft.
 
 Para generar el instalador, ver [Desarrollo](#desarrollo).
 
@@ -117,6 +117,8 @@ npm run dist       # instalador, en release/
 
 El instalador incluye el APK: generá primero la app con `npm run apk`. La firma de Android se crea
 sola la primera vez, fuera del repositorio.
+
+La versión en Rust, que reemplaza a la de Electron, se arma aparte: ver [docs/plan-rust.md](docs/plan-rust.md).
 
 La especificación está en [docs/investigacion.md](docs/investigacion.md), y los planes en
 [docs/](docs/).
