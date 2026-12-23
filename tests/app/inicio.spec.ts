@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { electron, RUST_EXE } from './programa';
 
 let dir: string;
 let app: ElectronApplication;
@@ -13,6 +14,12 @@ test.beforeEach(async () => {
   operator = await app.firstWindow();
   await expect.poll(() => app.windows().length).toBe(2);
   operator = app.windows().find((w) => w.url().includes('operator'))!;
+  // A la versión en Rust Playwright se conecta con la animación ya empezada: se la vuelve a pasar, una vez
+  // terminado el arranque, porque la placa de video tarda en dibujar los primeros cuadros.
+  if (RUST_EXE) {
+    await expect(operator.locator('#inicio')).toHaveCount(0, { timeout: 8000 });
+    await operator.reload();
+  }
 });
 
 test.afterEach(async () => {

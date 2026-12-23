@@ -1,7 +1,9 @@
-import { _electron as electron, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { electron, RUST_EXE } from './programa';
 
 // Abre la salida de verdad: en una PC con dos monitores se ve unos segundos en el segundo.
 test('con dos monitores la salida va a pantalla completa en el que no es el principal', async () => {
+  test.skip(!!RUST_EXE, 'Usa funciones de Electron: la de abajo mira lo mismo desde las páginas');
   const env = { ...process.env } as Record<string, string>;
   delete env.CEF_OUTPUT;
   const app = await electron.launch({ args: ['.'], env });
@@ -71,4 +73,31 @@ test('con dos monitores la salida va a pantalla completa en el que no es el prin
   );
 
   await app.close();
+});
+
+test('en Rust, la salida ocupa entero el monitor que no es el principal', async () => {
+  test.skip(!RUST_EXE, 'Es para la versión en Rust');
+  const env = { ...process.env } as Record<string, string>;
+  delete env.CEF_OUTPUT;
+  const app = await electron.launch({ args: ['.'], env });
+  try {
+    const operator = await app.firstWindow();
+    test.skip(!(await operator.evaluate(() => (screen as any).isExtended)), 'Hace falta un segundo monitor');
+    await expect.poll(() => app.windows().length).toBe(2);
+    const find = (name: string) => app.windows().find((w) => w.url().includes(name))!;
+    await expect(find('operator').locator('#estado-salida')).toHaveText('Salida en el segundo monitor');
+    // La esquina del principal es el (0, 0) de Windows.
+    const place = (name: string) =>
+      find(name).evaluate(() => {
+        const { availLeft, availTop } = screen as any;
+        return {
+          primary: availLeft === 0 && availTop === 0,
+          full: innerWidth === screen.width && innerHeight === screen.height,
+        };
+      });
+    await expect.poll(() => place('output')).toEqual({ primary: false, full: true });
+    expect((await place('operator')).primary).toBe(true);
+  } finally {
+    await app.close();
+  }
 });

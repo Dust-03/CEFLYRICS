@@ -1,15 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  _electron as electron,
-  chromium,
-  expect,
-  test,
-  type Browser,
-  type ElectronApplication,
-  type Page,
-} from '@playwright/test';
+import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from '@playwright/test';
+import { electron } from './programa';
 
 const PORT = 8807;
 const BASE = `http://127.0.0.1:${PORT}`;

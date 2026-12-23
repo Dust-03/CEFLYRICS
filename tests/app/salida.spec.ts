@@ -2,7 +2,8 @@ import { createReadStream, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
-import { _electron as electron, chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { electron } from './programa';
 
 const SLIDE = {
   body: 'Porque de tal manera amó Dios al mundo, que ha dado á su Hijo unigénito',

@@ -2,15 +2,8 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  _electron as electron,
-  chromium,
-  expect,
-  test,
-  type Browser,
-  type ElectronApplication,
-  type Page,
-} from '@playwright/test';
+import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from '@playwright/test';
+import { electron, RUST_EXE } from './programa';
 import { parse } from 'acorn';
 
 const PORT = 8802;
@@ -417,7 +410,7 @@ test('la consola ve la misma forma que tiene la salida', async () => {
 });
 
 test('la página de las teles se puede leer con un navegador viejo', () => {
-  const code = readFileSync('out/lan/pantalla.js', 'utf8');
+  const code = readFileSync(join(RUST_EXE ? 'out-rust/recursos/lan' : 'out/lan', 'pantalla.js'), 'utf8');
   expect(() => parse(code, { ecmaVersion: 5 })).not.toThrow();
   expect(code).not.toContain('replaceChildren');
   // Una tele vieja sin máscaras mostraba un rectángulo blanco en vez del logo.

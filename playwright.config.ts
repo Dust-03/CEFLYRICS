@@ -29,7 +29,8 @@ export default defineConfig({
     { name: 'sincronia', testMatch: /sync[\\/].*\.spec\.ts/, dependencies: ['patron'] },
     { name: 'app', testMatch: /app[\\/].*\.spec\.ts/ },
   ],
-  webServer: {
+  // El programa en Rust (CEF_RUST) no usa el prototipo.
+  webServer: process.env.CEF_RUST ? undefined : {
     command: `"${process.execPath}" prototype/server.js --port ${PORT} --token test --media tests/.media`,
     url: `http://localhost:${PORT}/api/media`,
     reuseExistingServer: false,

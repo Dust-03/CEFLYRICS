@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { electron } from './programa';
 
 const VIDEO = 'tests/.media/patron-prueba-8s.mp4';
 const FFMPEG = 'node_modules/ffmpeg-static/ffmpeg.exe';
@@ -200,6 +201,8 @@ test('el estilo elegido cambia la fuente y el fondo de las canciones, no de la B
   await operator.locator('#tab-biblia').click();
   await operator.locator('#biblia-buscar').fill('jn 3 16');
   await operator.locator('#biblia-buscar').press('Enter');
+  // El foco pasa a la lista cuando llega la respuesta: recién ahí hay un versículo elegido.
+  await expect(operator.locator('#biblia-versos')).toBeFocused();
   await operator.locator('#biblia-versos').press('Enter');
   await expect(output.locator('.cef-body')).toContainText('de tal manera');
   await expect(output.locator('.cef-text')).not.toHaveCSS('font-family', /Lora/);

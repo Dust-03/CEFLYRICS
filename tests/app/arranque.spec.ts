@@ -2,9 +2,8 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron, expect, test } from '@playwright/test';
-// Fuera de Electron, el paquete devuelve la ruta del ejecutable.
-import electronPath from 'electron';
+import { expect, test } from '@playwright/test';
+import { electron, RUST_EXE } from './programa';
 
 test('la app abre la consola del operador con el puente seguro', async () => {
   const app = await electron.launch({ args: ['.'] });
@@ -40,7 +39,9 @@ test('abrir el programa de nuevo trae al frente el que ya está', async () => {
   await expect.poll(() => operator.evaluate((w) => w.isMinimized())).toBe(true);
   const windows = app.windows().length;
 
-  const second = spawn(String(electronPath), ['.'], { env, stdio: 'ignore' });
+  // Fuera de Electron, el paquete devuelve la ruta del ejecutable.
+  const program = RUST_EXE || String((await import('electron')).default);
+  const second = spawn(program, ['.'], { env, stdio: 'ignore' });
   try {
     await expect.poll(() => second.exitCode, { timeout: 15_000 }).toBe(0);
     await expect.poll(() => operator.evaluate((w) => w.isMinimized())).toBe(false);
