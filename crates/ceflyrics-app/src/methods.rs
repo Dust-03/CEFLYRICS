@@ -119,8 +119,19 @@ impl App {
                 ok(SongService::new(&self.db()).list(&query).map_err(text)?)
             }
             "songs.get" => ok(SongService::new(&self.db()).get(id(args)?).map_err(text)?),
-            "songs.save" => ok(SongService::new(&self.db()).save(&arg(args, 0)?).map_err(text)?),
-            "songs.remove" => ok(SongService::new(&self.db()).remove(id(args)?).map_err(text)?),
+            // Los atajos muestran el título y la letra de la canción: también cambian.
+            "songs.save" => {
+                let id = SongService::new(&self.db()).save(&arg(args, 0)?).map_err(text)?;
+                self.changed("songs");
+                self.changed("shortcuts");
+                ok(id)
+            }
+            "songs.remove" => {
+                SongService::new(&self.db()).remove(id(args)?).map_err(text)?;
+                self.changed("songs");
+                self.changed("shortcuts");
+                ok(())
+            }
 
             "media.list" => ok(self.media(&self.open_db()?).list().map_err(text)?),
             "media.add" => {
@@ -129,10 +140,11 @@ impl App {
             }
             "media.remove" => {
                 let id = id(args)?;
-                self.cancel_conversion(id);
-                self.media(&self.open_db()?).remove(id).map_err(text)?;
+                let removed = self.media(&self.open_db()?).remove(id, || self.cancel_conversion(id));
+                // Aunque el archivo no se haya podido borrar, de la lista ya salió.
                 self.changed("media");
-                ok(())
+                self.changed("shortcuts");
+                ok(removed.map_err(text)?)
             }
 
             "themes.list" => ok(ThemeService::new(&self.db()).list().map_err(text)?),
@@ -188,6 +200,7 @@ impl App {
                 write_setting_owned(&self.db(), KEY_BUTTONS_KEY, &buttons).map_err(text)?;
                 *self.keys.lock().unwrap() = buttons.clone();
                 self.emit("keys", &buttons);
+                self.lan().notify_list("keys");
                 ok(buttons)
             }
 
@@ -208,7 +221,9 @@ impl App {
                 if files.is_empty() {
                     return canceled();
                 }
-                ok(SongImporter::new(&SongService::new(&self.open_db()?)).import(&files).map_err(text)?)
+                let result = SongImporter::new(&SongService::new(&self.open_db()?)).import(&files).map_err(text)?;
+                self.changed("songs");
+                ok(result)
             }
             "data.export-songs" => match self.pick_folder("Elegí la carpeta para las canciones") {
                 Some(folder) => {

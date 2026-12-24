@@ -12,6 +12,8 @@ export type OutputMode = 'live' | OverrideMode;
 
 export type OnAirState = {
   rev: number;
+  // La revisión en la que se mandó al aire lo que se ve: distingue un reenvío de cualquier otro cambio.
+  slideRev: number;
   slide: Slide | null;
   mode: OutputMode;
   timers: TimerRun[];
@@ -27,13 +29,20 @@ export type Action =
   | { type: 'timer-show'; id: string; layout: TimerLayout }
   | { type: 'timer-hide' };
 
-export const initialState: OnAirState = { rev: 0, slide: null, mode: 'live', timers: [], shownTimer: null };
+export const initialState: OnAirState = {
+  rev: 0,
+  slideRev: 0,
+  slide: null,
+  mode: 'live',
+  timers: [],
+  shownTimer: null,
+};
 
 export function reduce(state: OnAirState, action: Action): OnAirState {
   switch (action.type) {
     case 'show-slide':
       // Lo que se manda al aire siempre gana: Logo, Fondo y Negro son accesos directos, no un bloqueo.
-      return { ...state, rev: state.rev + 1, slide: action.slide, mode: 'live' };
+      return { ...state, rev: state.rev + 1, slideRev: state.rev + 1, slide: action.slide, mode: 'live' };
     case 'clear':
       // Con ESC se vuelve al estado limpio. Sin nada que limpiar, no hay cambio.
       // Los temporizadores siguen corriendo: solo dejan de verse.

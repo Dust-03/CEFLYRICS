@@ -83,7 +83,7 @@ impl LanHost for Pc {
 }
 
 fn counts() -> DataCounts {
-    DataCounts { songs: 1, media: 0, themes: 0, timers: 0, shortcuts: 0, bibles: 0 }
+    DataCounts { songs: 1, ..Default::default() }
 }
 
 struct Setup {

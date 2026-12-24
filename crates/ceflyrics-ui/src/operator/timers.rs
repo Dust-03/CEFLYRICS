@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::{Value, json};
 
-use super::{Console, Tab};
+use super::{Console, REMOVE_FAILED, Tab};
 use crate::bridge::{self, call, dispatch, send};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-tiempo", $($t)* } }; }
@@ -68,11 +68,13 @@ pub fn TimersPanel() -> impl IntoView {
     let timers = RwSignal::new(Vec::<TimerConfig>::new());
     let form = RwSignal::new(None::<Form>);
     let error = RwSignal::new(String::new());
+    let remove_error = RwSignal::new("");
     let confirm_delete = RwSignal::new(None::<i64>);
     let now = RwSignal::new(js_sys::Date::now());
     console.on_home(Tab::Timers, move || {
         form.set(None);
         confirm_delete.set(None);
+        remove_error.set("");
     });
     let refresh = move || spawn_local(bridge::load(timers, "timers.list", json!([])));
     refresh();
@@ -273,7 +275,10 @@ pub fn TimersPanel() -> impl IntoView {
                         class="live"
                         on:click=move |_| {
                             confirm_delete.set(None);
-                            send("timers.remove", json!([id]));
+                            spawn_local(async move {
+                                let removed = call::<Value>("timers.remove", json!([id])).await.is_ok();
+                                remove_error.set(if removed { "" } else { REMOVE_FAILED });
+                            });
                         }
                     >
                         "Sí, borrar"
@@ -335,6 +340,10 @@ pub fn TimersPanel() -> impl IntoView {
                 <button id="temporizador-nuevo" class="primary" on:click=move |_| edit(Form::empty())>
                     "+ Nuevo temporizador"
                 </button>
+                {move || {
+                    let error = remove_error.get();
+                    (!error.is_empty()).then(|| v! { <p class="error" role="alert">{error}</p> })
+                }}
             </div>
             {move || has_form.get().then(editor)}
             <ul id="temporizadores">{list}</ul>

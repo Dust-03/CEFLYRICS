@@ -111,7 +111,10 @@
 
       document.getElementById('again').onclick = search;
       document.getElementById('connect').onclick = () => {
-        const text = address.value.trim().replace(/^https?:///i, '').replace(//.*$/, '');
+        const text = address.value
+          .trim()
+          .replace(/^https?:\/\//i, '')
+          .replace(/\/.*$/, '');
         if (!text) return;
         CefApp.connect(text.includes(':') ? text : `${text}:8787`);
       };

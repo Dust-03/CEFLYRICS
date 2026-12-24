@@ -55,7 +55,8 @@ pub fn is_tv_ready(info: &VideoInfo, ext: &str) -> bool {
 }
 
 // El lado corto queda en 1080 como máximo, sea horizontal o vertical (ffmpeg ya lo gira solo).
-const SCALE: &str = "scale=w='if(gte(iw,ih),-2,min(iw,1080))':h='if(gte(iw,ih),min(ih,1080),-2)'";
+// Los dos lados quedan pares: H.264 no acepta otra cosa.
+const SCALE: &str = "scale=w='if(gte(iw,ih),-2,trunc(min(iw,1080)/2)*2)':h='if(gte(iw,ih),trunc(min(ih,1080)/2)*2,-2)'";
 
 pub struct Ffmpeg {
     pub program: PathBuf,
@@ -171,6 +172,32 @@ mod tests {
         assert!(!is_tv_ready(&VideoInfo { fps: 60.0, ..ready.clone() }, "mp4"));
         assert!(!is_tv_ready(&VideoInfo { width: 2160, height: 3840, ..ready }, "mp4"));
         assert_eq!(parse_video_info("Input #0, png_pipe"), None);
+    }
+
+    // Como la de abajo, necesita CEF_FFMPEG.
+    #[test]
+    fn convierte_un_video_de_tamano_impar() {
+        let Some(program) = std::env::var_os("CEF_FFMPEG").map(PathBuf::from) else {
+            eprintln!("salteada: falta CEF_FFMPEG");
+            return;
+        };
+        let ffmpeg = Ffmpeg { program };
+        let dir = tempfile::tempdir().unwrap();
+        // En MKV con FFV1: H.264 no deja ni crear uno impar.
+        let input = dir.path().join("impar.mkv");
+        let made = ffmpeg
+            .command()
+            .args(["-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=640x359:rate=30:duration=1"])
+            .args(["-c:v", "ffv1", "-pix_fmt", "yuv420p"])
+            .arg(&input)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        assert_eq!(ffmpeg.probe(&input).unwrap().unwrap().height, 359);
+        let output = dir.path().join("tele.mp4");
+        ffmpeg.convert_for_tv(&input, &output, &AtomicBool::new(false)).unwrap();
+        let after = ffmpeg.probe(&output).unwrap().unwrap();
+        assert_eq!((after.codec.as_str(), after.height), ("h264", 358));
     }
 
     // Necesita ffmpeg: CEF_FFMPEG=ruta. Sin él se saltea, avisando.

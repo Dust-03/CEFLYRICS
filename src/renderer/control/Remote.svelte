@@ -13,7 +13,7 @@
   import { TESTAMENTS, bookGroup, bookShortName } from '@shared/bible-groups';
   import { DEFAULT_KEY_BUTTONS, keyActionToAction, type KeyButton } from '@shared/keys';
   import { verseParts } from '@shared/verse-parts';
-  import { MAX_MEDIA_FILES } from '@shared/lan';
+  import { MAX_MEDIA_FILES, MAX_SONG_RESULTS } from '@shared/lan';
   import { initialState, type OnAirState, type Slide } from '@shared/state';
   import type { ThemeEntry } from '@shared/theme';
   import { formatRemaining, remainingMs, type TimerConfig, type TimerLayout } from '@shared/timers';
@@ -122,11 +122,17 @@
     const videos = files.filter((file) => file.type.startsWith('video/')).length;
     const bytes = files.reduce((total, file) => total + file.size, 0);
     uploadNote = 'Esperando permiso en la PC…';
-    const { ticket } = await connection.call<{ ticket?: string }>('data.request', 'media', {
-      images: files.length - videos,
-      videos,
-      bytes,
-    });
+    let ticket: string | undefined;
+    try {
+      ({ ticket } = await connection.call<{ ticket?: string }>('data.request', 'media', {
+        images: files.length - videos,
+        videos,
+        bytes,
+      }));
+    } catch {
+      uploadNote = 'La PC no respondió. Probá de nuevo.';
+      return;
+    }
     if (!ticket) {
       uploadNote = 'La PC no dio permiso.';
       return;
@@ -150,7 +156,9 @@
     }
     uploadNote = [
       added === 1 ? 'Se agregó 1 archivo.' : added ? `Se agregaron ${added} archivos.` : '',
-      rejected ? `${rejected} no se pudieron agregar: solo fotos (JPG, PNG, WebP, GIF) y videos (MP4, MOV, WebM).` : '',
+      rejected
+        ? `${rejected} no se pudieron agregar: solo fotos (JPG, PNG, WebP, GIF) y videos (MP4, MOV, WebM) que no estén vacíos.`
+        : '',
     ].join(' ');
     await loadMedia();
   }
@@ -175,6 +183,8 @@
       if (!ticket) return;
       location.href = `/api/datos/exportar?ticket=${encodeURIComponent(ticket)}`;
       dataNote = { tone: 'ok', text: 'Descargando la copia: queda en la carpeta Descargas del celular.' };
+    } catch {
+      dataNote = { tone: 'bad', text: 'La PC no respondió. Probá de nuevo.' };
     } finally {
       dataBusy = false;
     }
@@ -269,6 +279,8 @@
     onTimers: () => loadTimers(),
     onMedia: () => loadMedia(),
     onThemes: () => loadThemes(),
+    onSongs: () => refreshSongs(),
+    onKeys: () => loadKeys(),
     onRejected: () => onRejected(),
   });
   $effect(() => onConnection(connection));
@@ -445,6 +457,19 @@
   async function openSong(id: number) {
     song = await connection.call<Song | null>('songs.get', id);
     slideIndex = -1;
+  }
+
+  // La canción abierta se actualiza sin perder la diapositiva elegida; si la borraron, se cierra.
+  async function refreshSongs() {
+    await searchSongs();
+    const open = song;
+    if (!open) return;
+    const fresh = await connection.call<Song | null>('songs.get', open.id);
+    if (song?.id === open.id) song = fresh;
+  }
+
+  async function loadKeys() {
+    keyButtons = await connection.call<KeyButton[]>('keys.list');
   }
 
   function showSongSlide(index: number) {
@@ -681,6 +706,12 @@
               </li>
             {/each}
           </ul>
+          {#if songs.length >= MAX_SONG_RESULTS}
+            <p class="hint">
+              La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribí más del título o de la
+              letra.
+            </p>
+          {/if}
         {:else}
           <p class="empty">No hay canciones.</p>
         {/if}

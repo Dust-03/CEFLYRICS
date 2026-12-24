@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -269,21 +270,33 @@ pub fn parse_holyrics_json(json: &str) -> std::result::Result<Vec<SongEntry>, St
     Ok(entries)
 }
 
-pub fn file_name_for(title: &str, used: &mut HashSet<String>) -> String {
+pub fn file_name_for(title: &str) -> String {
+    // Windows reserva estos nombres para aparatos, aun con extensión.
+    static RESERVED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)^(con|prn|aux|nul|com\d|lpt\d) *(\.|$)").unwrap());
     let clean: String = title
         .chars()
         .filter(|ch| !matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') && !ch.is_control())
         .collect();
-    let clean = clean.trim_end_matches(['.', ' ']).trim();
-    let clean = if clean.is_empty() { "Canción" } else { clean };
-    let mut name = clean.to_string();
-    let mut copy = 2;
-    while used.contains(&name.to_lowercase()) {
-        name = format!("{clean} ({copy})");
-        copy += 1;
+    // Un nombre de más de 255 no se puede crear; 100 deja lugar a la carpeta y al número de copia.
+    let short: String = clean.trim().chars().take(100).collect();
+    let short = short.trim_end_matches(['.', ' ']);
+    let short = if short.is_empty() { "Canción" } else { short };
+    if RESERVED.is_match(short) { format!("_{short}") } else { short.to_string() }
+}
+
+// Nunca pisa un archivo distinto que ya estaba en la carpeta: prueba con (2), (3)…
+fn write_new(folder: &Path, name: &str, content: &str) -> Result<()> {
+    for copy in 1.. {
+        let file = folder.join(if copy == 1 { format!("{name}.txt") } else { format!("{name} ({copy}).txt") });
+        match fs::File::create_new(&file) {
+            Ok(mut output) => return Ok(output.write_all(content.as_bytes())?),
+            Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => return Err(error.into()),
+            Err(_) if fs::read_to_string(&file).is_ok_and(|text| text == content) => return Ok(()),
+            Err(_) => {}
+        }
     }
-    used.insert(name.to_lowercase());
-    format!("{name}.txt")
+    unreachable!("siempre hay otro número")
 }
 
 // Sin tildes, mayúsculas ni signos: "¡Cuán Grande!" y "cuan grande" son la misma canción.
@@ -385,12 +398,10 @@ impl<'a> SongImporter<'a> {
     // Una canción por archivo, en el mismo formato con el que se escribe la letra.
     pub fn export(&self, folder: &Path) -> Result<usize> {
         fs::create_dir_all(folder)?;
-        let mut used: HashSet<String> = HashSet::new();
         let summaries = self.songs.all()?;
         for summary in &summaries {
             if let Some(song) = self.songs.get(summary.id)? {
-                let file = folder.join(file_name_for(&summary.title, &mut used));
-                fs::write(file, to_song_text(&song.slides))?;
+                write_new(folder, &file_name_for(&summary.title), &to_song_text(&song.slides))?;
             }
         }
         Ok(summaries.len())
@@ -423,6 +434,26 @@ mod tests {
         let folder = dir.path().join("exportadas");
         assert_eq!(importer.export(&folder).unwrap(), before + 450);
         assert_eq!(fs::read_dir(&folder).unwrap().count(), before + 450);
+    }
+
+    #[test]
+    fn exportar_no_pisa_archivos_ajenos_no_duplica_y_usa_nombres_que_windows_acepta() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::database::open_in_memory().unwrap();
+        let songs = SongService::new(&db);
+        let long = "a".repeat(300);
+        for (title, text) in [("Santo", "Letra nueva"), ("CON", "Otra"), (long.as_str(), "Larga")] {
+            songs.save(&SongInput { id: None, title: title.into(), author: String::new(), text: text.into() }).unwrap();
+        }
+        fs::write(dir.path().join("Santo.txt"), "archivo del usuario").unwrap();
+        let importer = SongImporter::new(&songs);
+        importer.export(dir.path()).unwrap();
+        importer.export(dir.path()).unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join("Santo.txt")).unwrap(), "archivo del usuario");
+        let mut names: Vec<String> =
+            fs::read_dir(dir.path()).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        assert_eq!(names, ["Santo (2).txt", "Santo.txt", "_CON.txt", &format!("{}.txt", "a".repeat(100))]);
     }
 
     #[test]

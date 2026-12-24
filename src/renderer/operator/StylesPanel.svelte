@@ -81,7 +81,13 @@
 
   async function remove() {
     if (!current) return;
-    await api.remove(current.id);
+    error = '';
+    try {
+      await api.remove(current.id);
+    } catch {
+      error = 'No se pudo borrar. Probá de nuevo en un momento.';
+      return;
+    }
     current = null;
     draft = null;
     onChange();

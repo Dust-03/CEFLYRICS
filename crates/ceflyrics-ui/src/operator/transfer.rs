@@ -4,13 +4,13 @@ use leptos::task::spawn_local;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::Console;
+use super::{Console, REMOVE_FAILED};
 use crate::bridge::{self, call};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-datos", $($t)* } }; }
 
 fn summary(counts: &DataCounts) -> String {
-    let DataCounts { songs, media, themes, timers, shortcuts, bibles } = counts;
+    let DataCounts { songs, media, themes, timers, shortcuts, bibles, .. } = counts;
     format!(
         "{songs} canciones, {media} medios, {themes} estilos, {timers} temporizadores, {shortcuts} atajos y {bibles} \
          biblias importadas"
@@ -48,7 +48,9 @@ pub fn TransferPanel() -> impl IntoView {
     };
     let export_songs = move |_| {
         run(busy, message, rejected, "data.export-songs", json!([]), move |count: i64| {
-            message.set(format!("Se guardaron {count} canciones."));
+            message.set(format!(
+                "Se guardaron {count} canciones. El TXT lleva título y letra; el autor no, y va en \"Exportar todo\"."
+            ));
         });
     };
     let import_bible = move |_| {
@@ -65,19 +67,26 @@ pub fn TransferPanel() -> impl IntoView {
     };
     let remove_bible = move |code: String| {
         spawn_local(async move {
+            rejected.set(Vec::new());
+            let removed = call::<Value>("data.remove-bible", json!([code])).await.is_ok();
+            message.set(if removed { "" } else { REMOVE_FAILED }.into());
             confirm_remove.set(String::new());
-            match call::<Value>("data.remove-bible", json!([code])).await {
-                Ok(_) => {
-                    bridge::load(bibles, "bible.list", json!([])).await;
-                    changed();
-                }
-                Err(error) => message.set(error),
-            }
+            bridge::load(bibles, "bible.list", json!([])).await;
+            changed();
         });
     };
     let export_all = move |_| {
         run(busy, message, rejected, "data.export", json!([]), move |counts: DataCounts| {
-            message.set(format!("Se guardaron {}.", summary(&counts)));
+            let saved = format!("Se guardaron {}.", summary(&counts));
+            if counts.missing.is_empty() {
+                message.set(saved);
+                return;
+            }
+            message
+                .set(format!("{saved} Atención: la copia quedó incompleta, porque estos archivos faltan en esta PC."));
+            let reason = "no entró en la copia";
+            rejected
+                .set(counts.missing.into_iter().map(|name| RejectedImport { name, reason: reason.into() }).collect());
         });
     };
     let import_all = move |_| {

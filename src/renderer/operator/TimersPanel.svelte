@@ -28,6 +28,7 @@
   let timers = $state<TimerConfig[]>([]);
   let form = $state<typeof EMPTY | null>(null);
   let error = $state('');
+  let removeError = $state('');
   let confirmDelete = $state<number>();
   let now = $state(Date.now());
 
@@ -38,6 +39,7 @@
   function goHome() {
     form = null;
     confirmDelete = undefined;
+    removeError = '';
   }
 
   async function refresh() {
@@ -121,7 +123,12 @@
 
   async function remove(timer: TimerConfig) {
     api.dispatch({ type: 'timer-stop', id: String(timer.id) });
-    await api.timers.remove(timer.id);
+    removeError = '';
+    try {
+      await api.timers.remove(timer.id);
+    } catch {
+      removeError = 'No se pudo borrar. Probá de nuevo en un momento.';
+    }
     confirmDelete = undefined;
     await refresh();
   }
@@ -139,6 +146,7 @@
     >
       + Nuevo temporizador
     </button>
+    {#if removeError}<p class="error" role="alert">{removeError}</p>{/if}
   </div>
 
   {#if form}

@@ -33,8 +33,10 @@ function run(ffmpeg: string, args: string[], signal?: AbortSignal) {
       // Solo interesa el principio (los datos del archivo) y el final (el error, si lo hay).
       stderr = (stderr + chunk.toString()).slice(-20000);
     });
-    child.on('error', reject);
-    child.on('close', (code) => resolve({ code, stderr }));
+    // Al cortarlo, el error llega antes de que ffmpeg termine y suelte los archivos: se espera el cierre.
+    let failed: Error | undefined;
+    child.on('error', (error) => (failed = error));
+    child.on('close', (code) => (failed ? reject(failed) : resolve({ code, stderr })));
   });
 }
 
@@ -44,7 +46,9 @@ export async function probeVideo(ffmpeg: string, file: string) {
 }
 
 // El lado corto queda en 1080 como máximo, sea horizontal o vertical (ffmpeg ya lo gira solo).
-const SCALE = "scale=w='if(gte(iw,ih),-2,min(iw,1080))':h='if(gte(iw,ih),min(ih,1080),-2)'";
+// Los dos lados quedan pares: H.264 no acepta otra cosa.
+const even = (side: string) => `trunc(min(${side},1080)/2)*2`;
+const SCALE = `scale=w='if(gte(iw,ih),-2,${even('iw')})':h='if(gte(iw,ih),${even('ih')},-2)'`;
 
 export async function convertForTv(ffmpeg: string, input: string, output: string, signal?: AbortSignal) {
   const { code, stderr } = await run(

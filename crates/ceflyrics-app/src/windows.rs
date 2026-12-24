@@ -1,7 +1,7 @@
 //! La consola y la salida. Port de `src/main/windows.ts`.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ceflyrics_core::api::OutputInfo;
 use tauri::webview::{Color, PageLoadEvent};
@@ -9,6 +9,11 @@ use tauri::{
     AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent, Wry,
 };
+
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+};
+use webview2_com::ProcessFailedEventHandler;
 
 use crate::app::App;
 
@@ -161,6 +166,7 @@ fn open_output(app: &App, monitor: Option<Area>) {
     if let Some(monitor) = monitor {
         cover(&window, monitor);
     }
+    reload_if_crashed(&window);
     let app = app.handle.state::<Arc<App>>().inner().clone();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Resized(_) | WindowEvent::Destroyed) {
@@ -173,6 +179,39 @@ fn open_output(app: &App, monitor: Option<Area>) {
         }
     });
     let _ = window.show();
+}
+
+// Si la pantalla se cae (placa de video, memoria), se vuelve a cargar y pide lo que está al aire.
+fn reload_if_crashed(window: &WebviewWindow) {
+    const PAUSE: Duration = Duration::from_secs(10);
+    let output = window.clone();
+    let listen = window.with_webview(move |webview| {
+        let mut last = None::<Instant>;
+        let handler = ProcessFailedEventHandler::create(Box::new(move |_, event| {
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            if let Some(event) = event {
+                unsafe { event.ProcessFailedKind(&mut kind)? };
+            }
+            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                // De a un intento cada 10 s: una pantalla que se cae al cargar no queda en un ciclo sin pausa.
+                let wait = last.map_or(Duration::ZERO, |last| PAUSE.saturating_sub(last.elapsed()));
+                last = Some(Instant::now() + wait);
+                let output = output.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(wait);
+                    let _ = output.reload();
+                });
+            }
+            Ok(())
+        }));
+        let view = unsafe { webview.controller().CoreWebView2() };
+        if let Err(error) = view.and_then(|view| unsafe { view.add_ProcessFailed(&handler, &mut 0) }) {
+            eprintln!("No se va a saber si se cae la salida: {error}");
+        }
+    });
+    if let Err(error) = listen {
+        eprintln!("No se va a saber si se cae la salida: {error}");
+    }
 }
 
 fn cover(window: &WebviewWindow, (position, size): Area) {

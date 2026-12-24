@@ -4,6 +4,7 @@ use ceflyrics_core::api::{
 };
 use ceflyrics_core::bible_groups::{TESTAMENTS, book_group, book_short_name};
 use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, key_action_to_action};
+use ceflyrics_core::lan::MAX_SONG_RESULTS;
 use ceflyrics_core::state::{Action, OnAirState, OutputMode, Slide};
 use ceflyrics_core::theme::ThemeEntry;
 use ceflyrics_core::timers::TimerConfig;
@@ -131,6 +132,8 @@ impl Phone {
                 Event::Timers => spawn_local(phone.load_timers()),
                 Event::Media => spawn_local(phone.load_media()),
                 Event::Themes => spawn_local(phone.load_themes()),
+                Event::Songs => spawn_local(phone.refresh_songs()),
+                Event::Keys => spawn_local(phone.load_keys()),
                 Event::Rejected => {
                     // Esto cierra la conexión: se espera a salir de su propio aviso.
                     on_rejected(phone.connection);
@@ -193,8 +196,8 @@ impl Phone {
         self.load_themes().await;
         self.load_media().await;
         self.load_shortcuts().await;
-        self.fill(self.songs, "songs.list", json!([self.song_query.get_untracked()])).await;
-        self.fill(self.key_buttons, "keys.list", json!([])).await;
+        self.search_songs().await;
+        self.load_keys().await;
         self.load_timers().await;
         self.load_books().await;
     }
@@ -221,6 +224,10 @@ impl Phone {
     async fn load_themes(self) {
         self.fill(self.themes, "themes.list", json!([])).await;
         self.fill(self.assignment, "themes.assignment", json!([])).await;
+    }
+
+    async fn load_keys(self) {
+        self.fill(self.key_buttons, "keys.list", json!([])).await;
     }
 
     async fn load_books(self) {
@@ -413,6 +420,17 @@ impl Phone {
 
     async fn search_songs(self) {
         self.fill(self.songs, "songs.list", json!([self.song_query.get_untracked()])).await;
+    }
+
+    // La canción abierta se actualiza sin perder la diapositiva elegida; si la borraron, se cierra.
+    async fn refresh_songs(self) {
+        self.search_songs().await;
+        let open = || self.song.with_untracked(|song| song.as_ref().map(|song| song.id));
+        let Some(id) = open() else { return };
+        let fresh = self.connection.call::<Option<Song>>("songs.get", json!([id])).await;
+        if let Some(fresh) = fresh.filter(|_| open() == Some(id)) {
+            self.song.set(fresh);
+        }
     }
 
     async fn open_song(self, id: i64) {
@@ -945,6 +963,13 @@ fn Songs() -> impl IntoView {
                 if list.is_empty() {
                     return v! { <p class="empty">"No hay canciones."</p> }.into_any();
                 }
+                let more = (list.len() >= MAX_SONG_RESULTS).then(|| {
+                    v! {
+                        <p class="hint">
+                            {format!("La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribí más del título o de la letra.")}
+                        </p>
+                    }
+                });
                 let rows = list
                     .into_iter()
                     .map(|item| {
@@ -960,7 +985,7 @@ fn Songs() -> impl IntoView {
                         }
                     })
                     .collect_view();
-                v! { <ul>{rows}</ul> }.into_any()
+                v! { <ul>{rows}</ul> {more} }.into_any()
             };
             v! {
                 <input

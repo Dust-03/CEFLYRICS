@@ -12,7 +12,7 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use ceflyrics_core::lan::{
-    DEFAULT_LAN_PORT, DataAction, DataAnswer, LanAddress, LanDataRequest, LanInfo, LanScreen, LanStatus,
+    ASK_MS, DEFAULT_LAN_PORT, DataAction, DataAnswer, LanAddress, LanDataRequest, LanInfo, LanScreen, LanStatus,
     NetworkInterface, clean_media_detail, device_name, list_addresses, parse_port,
 };
 use ceflyrics_core::state::OnAirState;
@@ -39,8 +39,7 @@ const SOUND_KEY: &str = "lan.sound";
 const RETRY: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_secs(5);
 const AUTH: Duration = Duration::from_secs(5);
-// Lo que espera la PC a que alguien conteste el pedido de un celular.
-const ASK: Duration = Duration::from_secs(60);
+const ASK: Duration = Duration::from_millis(ASK_MS as u64);
 const HEADERS: Duration = Duration::from_secs(60);
 const SILENT_MS: i64 = 20_000;
 const MAX_SCREENS: usize = 32;
@@ -362,9 +361,8 @@ impl LanServer {
     }
 
     pub fn unlink(&self, id: i64) {
-        {
+        let requests = {
             let mut state = self.lock();
-            state.control.devices.retain(|device| device.id != id);
             // Se saca ya: mientras termina de cerrarse, la conexión todavía puede mandar.
             state.control.sessions.retain(|_, session| {
                 if session.device_id == id {
@@ -372,9 +370,18 @@ impl LanServer {
                 }
                 session.device_id != id
             });
+            state.control.unlink(id)
+        };
+        for id in requests {
+            self.close_request(id);
         }
         self.save_devices();
         self.notify();
+    }
+
+    // Cierra el cartel de un pedido que ya no vale.
+    fn close_request(&self, id: i64) {
+        self.0.host.ask_permission(LanDataRequest { id, device: None, action: None, media: None, cancelled: true });
     }
 
     pub fn set_always(&self, id: i64, value: bool) {
@@ -410,8 +417,8 @@ impl LanServer {
         }
     }
 
-    /// Avisa que cambió una lista ("shortcuts", "timers", "media", "themes"), para que los celulares la
-    /// vuelvan a pedir.
+    /// Avisa que cambió una lista ("shortcuts", "timers", "media", "themes", "songs", "keys"), para que los
+    /// celulares la vuelvan a pedir.
     pub fn notify_list(&self, list: &str) {
         let message = json!({ "t": list }).to_string();
         for session in self.lock().control.sessions.values() {
@@ -841,9 +848,7 @@ impl LanServer {
             // Si el celular se va o nadie contesta, el cartel de la PC se cierra solo.
             () = async { tokio::select! { () = sender.closed() => {}, () = tokio::time::sleep(ASK) => {} } } => {
                 self.lock().control.requests.remove(&id);
-                self.0.host.ask_permission(LanDataRequest {
-                    id, device: None, action: None, media: None, cancelled: true,
-                });
+                self.close_request(id);
                 false
             }
         };
@@ -923,10 +928,12 @@ impl LanServer {
         let file = folder.path().join("datos.ceflyrics");
         let (host, target) = (self.0.host.clone(), file.clone());
         let done = tokio::task::spawn_blocking(move || host.export_data(&target)).await;
-        if !matches!(done, Ok(Ok(_))) {
+        let Ok(Ok(counts)) = done else {
             return empty(StatusCode::INTERNAL_SERVER_ERROR);
-        }
-        let name = format!("CEFLYRICS-datos-{}.ceflyrics", chrono::Local::now().format("%Y-%m-%d"));
+        };
+        // El celular solo recibe el archivo: el nombre avisa que la copia no está entera.
+        let partial = if counts.missing.is_empty() { "" } else { "-incompleta" };
+        let name = format!("CEFLYRICS-datos-{}{partial}.ceflyrics", chrono::Local::now().format("%Y-%m-%d"));
         match download(&file, "application/octet-stream", &name).await {
             // La carpeta se borra cuando termina la descarga, no antes.
             Ok(response) => response.map(|body| {
@@ -977,6 +984,10 @@ impl LanServer {
 async fn media_response(path: &Path, range: Option<&str>) -> io::Result<Response> {
     let mut file = tokio::fs::File::open(path).await?;
     let size = file.metadata().await?.len();
+    // Una copia vieja puede tener un archivo vacío: no hay rango que leer.
+    if size == 0 {
+        return Err(io::ErrorKind::NotFound.into());
+    }
     let Some((start, length, partial)) = ceflyrics_core::media::parse_range(range, size) else {
         return Ok(empty(StatusCode::RANGE_NOT_SATISFIABLE));
     };

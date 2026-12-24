@@ -127,6 +127,18 @@ export class OutputWindow {
       this.window = null;
       this.onChange(this.info);
     });
+    // Si la pantalla se cae (placa de video, memoria), se vuelve a cargar y pide lo que está al aire.
+    let reloadedAt = 0;
+    window.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (reason === 'clean-exit') return;
+      // De a un intento cada 10 s: una pantalla que se cae al cargar no queda en un ciclo sin pausa.
+      const wait = Math.max(0, reloadedAt + 10_000 - Date.now());
+      setTimeout(() => {
+        if (window.isDestroyed()) return;
+        reloadedAt = Date.now();
+        window.webContents.reload();
+      }, wait);
+    });
     loadPage(window, 'output');
   }
 

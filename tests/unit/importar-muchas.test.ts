@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -43,6 +43,23 @@ test('con más de 300 canciones, importar dos veces no duplica y exportar las gu
   const folder = join(dir, 'exportadas');
   expect(await importer.export(folder)).toBe(450);
   expect(readdirSync(folder)).toHaveLength(450);
+});
+
+test('exportar no pisa archivos ajenos, no duplica al repetir y usa nombres que Windows acepta', async () => {
+  songs.save({ title: 'Santo', author: '', text: 'Letra nueva' });
+  songs.save({ title: 'CON', author: '', text: 'Otra' });
+  songs.save({ title: 'a'.repeat(300), author: '', text: 'Larga' });
+  const folder = join(dir, 'exportadas');
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'Santo.txt'), 'archivo del usuario');
+
+  await importer.export(folder);
+  await importer.export(folder);
+
+  expect(readFileSync(join(folder, 'Santo.txt'), 'utf8')).toBe('archivo del usuario');
+  expect(readdirSync(folder).sort()).toEqual(
+    ['Santo.txt', 'Santo (2).txt', '_CON.txt', `${'a'.repeat(100)}.txt`].sort(),
+  );
 });
 
 test('saltea las repetidas: mismo título con otras tildes o signos, o la misma letra', async () => {

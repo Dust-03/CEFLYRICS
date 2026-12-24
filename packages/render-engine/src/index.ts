@@ -5,7 +5,8 @@ import type { OnAirState, SlideMedia } from '@shared/state';
 import { DEFAULT_THEME, fontCss, type Theme } from '@shared/theme';
 import { formatRemaining, remainingMs, type TimerLayout, type TimerRun } from '@shared/timers';
 
-export type RenderState = Pick<OnAirState, 'slide' | 'mode'> & Partial<Pick<OnAirState, 'timers' | 'shownTimer'>>;
+export type RenderState = Pick<OnAirState, 'slide' | 'mode'> &
+  Partial<Pick<OnAirState, 'slideRev' | 'timers' | 'shownTimer'>>;
 
 // Las medidas van en em de la pantalla, donde 1em es u: una centésima del lado que manda, el ancho,
 // salvo en pantallas más anchas que 16:9, donde manda el alto. Así nada se sale en ninguna proporción.
@@ -61,9 +62,12 @@ function layer(stage: HTMLElement, className: string) {
 
 // Pone una foto o un video en la capa. Si ya está el mismo archivo no lo toca: reiniciar el
 // video de fondo entre diapositivas se vería como un salto.
-function showFile(host: HTMLElement, file: SlideMedia | null, audio: boolean, playback: boolean) {
+function showFile(host: HTMLElement, file: SlideMedia | null, audio: boolean, playback: boolean, sent = 0) {
   const current = host.firstElementChild as HTMLElement | null;
-  if (current?.getAttribute('data-url') === file?.url) {
+  // La excepción: un video que ya terminó vuelve a empezar si se lo manda de nuevo.
+  const resent = current?.getAttribute('data-sent') !== String(sent);
+  current?.setAttribute('data-sent', String(sent));
+  if (current?.getAttribute('data-url') === file?.url && !(resent && (current as HTMLVideoElement | null)?.ended)) {
     if (file?.kind === 'video') (current as HTMLVideoElement).loop = file.loop;
     return;
   }
@@ -97,6 +101,7 @@ function showFile(host: HTMLElement, file: SlideMedia | null, audio: boolean, pl
   const video = document.createElement('video');
   video.className = 'cef-fill';
   video.setAttribute('data-url', file.url);
+  video.setAttribute('data-sent', String(sent));
   video.src = file.url;
   video.loop = file.loop;
   video.muted = !audio;
@@ -282,7 +287,7 @@ export function createRenderer(
     ticker = setInterval(tick, 250);
   }
 
-  return function render({ slide, mode, timers = [], shownTimer = null }: RenderState) {
+  return function render({ slide, mode, slideRev, timers = [], shownTimer = null }: RenderState) {
     theme = slide?.theme ?? (slide ? DEFAULT_THEME : theme);
     const run = timers.filter((item) => item.id === shownTimer?.id)[0];
     // A pantalla completa el temporizador reemplaza lo proyectado, con su propio estilo.
@@ -303,7 +308,7 @@ export function createRenderer(
     body.textContent = slide?.body ?? '';
     title.textContent = slide?.title ?? '';
     const sound = typeof audio === 'function' ? audio() : audio;
-    showFile(media, mode === 'live' && !timerFull ? (slide?.media ?? null) : null, sound, playback);
+    showFile(media, mode === 'live' && !timerFull ? (slide?.media ?? null) : null, sound, playback, slideRev);
     showTimer(run, shownTimer?.layout, mode === 'live', look);
     fitText();
 

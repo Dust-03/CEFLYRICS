@@ -495,8 +495,9 @@ export class LanServer {
     const folder = await mkdtemp(join(tmpdir(), 'cef-exportar-'));
     try {
       const file = join(folder, 'datos.ceflyrics');
-      await this.options.exportData(file);
-      const date = new Date().toLocaleDateString('sv');
+      const { missing } = await this.options.exportData(file);
+      // El celular solo recibe el archivo: el nombre avisa que la copia no está entera.
+      const date = new Date().toLocaleDateString('sv') + (missing ? '-incompleta' : '');
       response.writeHead(200, {
         'Content-Type': 'application/octet-stream',
         'Content-Length': (await stat(file)).size,

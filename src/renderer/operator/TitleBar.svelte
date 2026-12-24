@@ -3,6 +3,7 @@
   import type { Slide } from '@shared/state';
   import Icon from './Icon.svelte';
   import Screen from './Screen.svelte';
+  import { KIND_FILTERS, kindOf, reorderDrag, typeName } from './shortcut-list.svelte';
 
   type Props = {
     shortcuts: Shortcut[];
@@ -16,85 +17,32 @@
   };
   let { shortcuts, aspect, slideOf, onUse, onAir, onManage, onReorder }: Props = $props();
 
-  const TYPE_NAMES = { verse: 'Versículo', song: 'Canción', image: 'Foto', video: 'Video' };
   const PREVIEW_WIDTH = 280;
 
-  // Los tipos de la pestaña Atajos; "Todo" queda solo allá.
-  const FILTERS = [
-    { id: 'song', label: 'Canciones' },
-    { id: 'verse', label: 'Versículos' },
-    { id: 'image', label: 'Fotos' },
-    { id: 'video', label: 'Videos' },
-  ] as const;
-  type Filter = (typeof FILTERS)[number]['id'];
+  // "Todo" queda solo en la pestaña Atajos.
+  type Filter = (typeof KIND_FILTERS)[number]['id'];
 
-  const kindOf = (shortcut: Shortcut) => shortcut.media?.kind ?? shortcut.kind;
   let chosen = $state<Filter>();
   // Hasta que se elija uno, el primer tipo que tenga atajos.
   const filter = $derived(
-    chosen ?? FILTERS.find((option) => shortcuts.some((item) => kindOf(item) === option.id))?.id ?? 'song',
+    chosen ?? KIND_FILTERS.find((option) => shortcuts.some((item) => kindOf(item) === option.id))?.id ?? 'song',
   );
   let hovered = $state<{ shortcut: Shortcut; left: number } | null>(null);
 
-  // Arrastrar para reordenar, igual que en la pestaña Atajos: mantener apretado y mover.
-  const HOLD_MS = 250;
-  const MOVE_TOLERANCE_PX = 8;
-  let draft = $state<Shortcut[] | null>(null);
-  let draggingId = $state<number>();
-  let justDragged = false;
-  let pressAt = { x: 0, y: 0 };
-  let hold: ReturnType<typeof setTimeout> | undefined;
+  const drag = reorderDrag({
+    attribute: 'data-atajo-barra',
+    items: () => shortcuts,
+    save: (ids) => onReorder(ids),
+    onStart: () => (hovered = null),
+  });
 
-  const visible = $derived((draft ?? shortcuts).filter((shortcut) => kindOf(shortcut) === filter));
+  // Se reordena dentro del tipo: los de otros tipos no se mueven entre sí.
+  const visible = $derived(drag.items.filter((shortcut) => kindOf(shortcut) === filter));
 
   function show(shortcut: Shortcut, chip: HTMLElement) {
     const { left, width } = chip.getBoundingClientRect();
     const center = left + width / 2 - PREVIEW_WIDTH / 2;
     hovered = { shortcut, left: Math.max(8, Math.min(center, window.innerWidth - PREVIEW_WIDTH - 8)) };
-  }
-
-  function onPress(event: PointerEvent, shortcut: Shortcut) {
-    justDragged = false;
-    // Se reordena dentro del tipo: los de otros tipos no se mueven entre sí.
-    if (event.button !== 0 || visible.length < 2) return;
-    const chip = event.currentTarget as HTMLElement;
-    pressAt = { x: event.clientX, y: event.clientY };
-    hold = setTimeout(() => {
-      draggingId = shortcut.id;
-      draft = [...shortcuts];
-      hovered = null;
-      chip.setPointerCapture(event.pointerId);
-    }, HOLD_MS);
-  }
-
-  function onMove(event: PointerEvent) {
-    if (draggingId === undefined) {
-      if (Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) > MOVE_TOLERANCE_PX) clearTimeout(hold);
-      return;
-    }
-    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-atajo-barra]');
-    const targetId = Number(over?.dataset.atajoBarra);
-    if (!draft || !targetId || targetId === draggingId) return;
-    const from = draft.findIndex((item) => item.id === draggingId);
-    const to = draft.findIndex((item) => item.id === targetId);
-    const next = [...draft];
-    next.splice(to, 0, ...next.splice(from, 1));
-    draft = next;
-  }
-
-  async function onRelease() {
-    clearTimeout(hold);
-    if (draggingId === undefined) return;
-    justDragged = true;
-    draggingId = undefined;
-    if (draft) await onReorder(draft.map((item) => item.id));
-    draft = null;
-  }
-
-  function onCancel() {
-    clearTimeout(hold);
-    draggingId = undefined;
-    draft = null;
   }
 
   // "Lucas 9:23 · RVR1960": en la barra va solo la cita; la versión se ve en la vista previa.
@@ -113,9 +61,6 @@
   let innerWidth = $state(window.innerWidth);
   let innerHeight = $state(window.innerHeight);
   const fullscreen = $derived(innerWidth === screen.width && innerHeight === screen.height);
-
-  const typeName = (shortcut: Shortcut) =>
-    shortcut.kind === 'media' ? TYPE_NAMES[shortcut.media?.kind ?? 'image'] : TYPE_NAMES[shortcut.kind];
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
@@ -129,7 +74,7 @@
       value={filter}
       onchange={(event) => (chosen = event.currentTarget.value as Filter)}
     >
-      {#each FILTERS as option (option.id)}
+      {#each KIND_FILTERS as option (option.id)}
         <option value={option.id}>{option.label}</option>
       {/each}
     </select>
@@ -138,17 +83,17 @@
     {#each visible as shortcut (shortcut.id)}
       <button
         class="chip"
-        class:dragging={shortcut.id === draggingId}
+        class:dragging={shortcut.id === drag.draggingId}
         class:verse={shortcut.kind === 'verse'}
         data-atajo-barra={shortcut.id}
         title="Mantené apretado y arrastrá para reordenar"
-        onclick={() => justDragged || onUse(shortcut)}
-        ondblclick={() => justDragged || onAir(shortcut)}
-        onpointerdown={(event) => onPress(event, shortcut)}
-        onpointermove={onMove}
-        onpointerup={onRelease}
-        onpointercancel={onCancel}
-        onmouseenter={(event) => draggingId === undefined && show(shortcut, event.currentTarget)}
+        onclick={() => drag.justDragged || onUse(shortcut)}
+        ondblclick={() => drag.justDragged || onAir(shortcut)}
+        onpointerdown={(event) => drag.press(event, shortcut, visible.length > 1)}
+        onpointermove={drag.move}
+        onpointerup={drag.release}
+        onpointercancel={drag.cancel}
+        onmouseenter={(event) => drag.draggingId === undefined && show(shortcut, event.currentTarget)}
         onmouseleave={() => (hovered = null)}
         onfocus={(event) => show(shortcut, event.currentTarget)}
         onblur={() => (hovered = null)}

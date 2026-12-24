@@ -132,6 +132,25 @@ test('el boleto vence a los dos minutos, y no sirve si se desvinculó el celular
   expect(control.useTicket(second.ticket, 'export')).toBe(false);
 });
 
+test('lo que quedó de un celular desvinculado no pasa al siguiente, que reusa su número', async () => {
+  const phone = connectPhone();
+  const { ticket } = await request(phone, 'export', () => control.answer(lastId(), 'once'));
+  phone.emit('message', JSON.stringify({ id: 8, m: 'data.request', a: ['import'] }));
+  await Promise.resolve();
+  const pending = lastId();
+  const { id } = control.list[0];
+
+  control.unlink(id);
+  // El cartel de la PC se cierra.
+  expect(asked.at(-1)).toEqual({ id: pending, cancelled: true });
+
+  connectPhone();
+  expect(control.list[0].id).toBe(id);
+  control.answer(pending, 'always');
+  expect(control.list[0].alwaysAllowData).toBe(false);
+  expect(control.useTicket(ticket, 'export')).toBe(false);
+});
+
 test('un celular desvinculado no manda ni recibe más, aunque su conexión tarde en cerrarse', () => {
   const phone = connectPhone();
   // Una conexión real no avisa que se cerró en el momento.

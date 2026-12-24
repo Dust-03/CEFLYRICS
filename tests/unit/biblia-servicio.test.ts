@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { afterAll, describe, expect, test } from 'vitest';
 import { BibleService } from '../../src/main/bible/service';
+import { openDatabase } from '../../src/main/db/database';
 import { BOOK_GROUPS, bookShortName } from '../../src/shared/bible-groups';
 import { parseReference } from '../../src/shared/reference';
 
@@ -18,6 +19,29 @@ test('cada libro tiene una etiqueta corta distinta', () => {
   expect(labels[56]).toBe('Flm');
   // Cada abreviatura se puede escribir en el buscador y lleva a su libro.
   labels.forEach((label, i) => expect(parseReference(`${label} 1`)?.book).toBe(i + 1));
+});
+
+test('al borrar una biblia y volver a importarla, usa los nombres nuevos', () => {
+  const memory = openDatabase(':memory:');
+  const service = new BibleService(memory);
+  const add = (name: string) => {
+    const id = memory
+      .prepare(
+        `INSERT INTO bibles (code, name, language, versification, license_kind)
+         VALUES ('PRU', 'Prueba', 'es', 'kjv', 'user_imported')`,
+      )
+      .run().lastInsertRowid;
+    memory.prepare('INSERT INTO bible_books (bible_id, book_no, name) VALUES (?, 1, ?)').run(id, name);
+    memory.prepare("INSERT INTO verses (bible_id, vid, text) VALUES (?, 1001001, 'texto')").run(id);
+  };
+
+  add('Génesis');
+  expect(service.verse('PRU', 1001001)?.label).toBe('Génesis 1:1');
+  memory.prepare('DELETE FROM bibles').run();
+  add('Bereshit');
+  expect(service.verse('PRU', 1001001)?.label).toBe('Bereshit 1:1');
+  expect(service.books('PRU')).toEqual([{ book: 1, name: 'Bereshit', chapters: 1 }]);
+  memory.close();
 });
 
 const FILE = 'resources/bibles.db';

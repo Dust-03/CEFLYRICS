@@ -109,7 +109,7 @@ impl App {
         match videos {
             Ok(videos) => {
                 // Los videos cargados antes también se pasan a un formato que lea la tele.
-                videos.convert_videos();
+                videos.convert_videos(None);
                 let _ = self.videos.set(videos);
             }
             Err(error) => eprintln!("No se van a convertir videos: {error}"),
@@ -169,9 +169,9 @@ impl App {
         media
     }
 
-    pub fn convert_videos(&self) {
+    fn convert_videos(&self, ids: Option<Vec<i64>>) {
         if let Some(videos) = self.videos.get() {
-            videos.convert_videos();
+            videos.convert_videos(ids);
         }
     }
 
@@ -185,7 +185,8 @@ impl App {
         let _ = self.handle.emit_str(event, to_window(payload));
     }
 
-    /// Cambió una lista ("media", "timers", "shortcuts", "themes"): la vuelven a pedir la PC y los celulares.
+    /// Cambió una lista ("media", "timers", "shortcuts", "themes", "songs"): la vuelven a pedir la PC y los
+    /// celulares.
     pub fn changed(&self, list: &str) {
         self.emit(list, &Value::Null);
         if let Some(lan) = self.lan.get() {
@@ -223,9 +224,9 @@ impl App {
 
     pub fn add_files(&self, files: &[PathBuf]) -> Result<MediaAddResult, String> {
         let db = self.open_db()?;
-        let result = self.media(&db).add(files).map_err(|error| error.to_string())?;
-        if result.added > 0 {
-            self.convert_videos();
+        let (result, copied) = self.media(&db).add(files).map_err(|error| error.to_string())?;
+        if !copied.is_empty() {
+            self.convert_videos(Some(copied));
             self.changed("media");
         }
         Ok(result)
@@ -239,8 +240,8 @@ impl App {
         let counts = BackupService::new(&self.open_db()?, &self.media_folder)
             .import(source)
             .map_err(|error| error.to_string())?;
-        self.convert_videos();
-        for list in ["media", "themes", "timers", "shortcuts"] {
+        self.convert_videos(None);
+        for list in ["media", "themes", "timers", "shortcuts", "songs"] {
             self.changed(list);
         }
         Ok(counts)
@@ -260,6 +261,10 @@ impl App {
 fn read_media(file: &Path, range: Option<&str>) -> std::io::Result<Response<Vec<u8>>> {
     let mut source = File::open(file)?;
     let size = source.metadata()?.len();
+    // Una copia vieja puede tener un archivo vacío: no hay nada que mostrar.
+    if size == 0 {
+        return Err(std::io::ErrorKind::NotFound.into());
+    }
     let ext = file.extension().and_then(|ext| ext.to_str()).unwrap_or("");
     let response = Response::builder()
         .header(header::CONTENT_TYPE, mime_for_extension(ext))
@@ -353,6 +358,8 @@ mod tests {
         );
         let rest = read_media(&file, Some(&format!("bytes={MAX_CHUNK}-"))).unwrap();
         assert_eq!(rest.body().len(), 10);
+        fs::write(&file, "").unwrap();
+        assert!(read_media(&file, None).is_err());
         fs::remove_dir_all(folder).unwrap();
     }
 

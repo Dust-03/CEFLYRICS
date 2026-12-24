@@ -21,7 +21,7 @@ import { createTimerRun, remainingMs } from '@shared/timers';
 import { BackupService } from './backup';
 import { BIBLE_EXTENSIONS, BibleImporter } from './bible/import';
 import { BibleService } from './bible/service';
-import { openDatabase } from './db/database';
+import { openDatabase, type Db } from './db/database';
 import { LanControl } from './lan-control';
 import { LanServer } from './lan-server';
 import { MEDIA_EXTENSIONS, MEDIA_SCHEME, MediaService } from './media';
@@ -189,8 +189,19 @@ app.whenReady().then(() => {
   const factoryDb = app.isPackaged
     ? join(process.resourcesPath, 'bibles.db')
     : join(app.getAppPath(), 'resources/bibles.db');
-  if (!existsSync(dbFile) && existsSync(factoryDb)) copyFileSync(factoryDb, dbFile);
-  const db = openDatabase(dbFile);
+  let db: Db;
+  try {
+    if (!existsSync(dbFile) && existsSync(factoryDb)) copyFileSync(factoryDb, dbFile);
+    db = openDatabase(dbFile);
+  } catch (error) {
+    // Sin esto queda un proceso sin ventana, y las veces siguientes el programa no abre.
+    dialog.showErrorBox(
+      'CEFLYRICS no puede abrir sus datos',
+      `${(error as Error).message}\n\nArchivo: ${dbFile}\nNo lo borres: ahí están las canciones.`,
+    );
+    app.quit();
+    return;
+  }
   app.on('will-quit', () => db.close());
 
   keyButtons = parseKeyButtons(readSetting(db, KEY_BUTTONS_KEY));
@@ -199,6 +210,7 @@ app.whenReady().then(() => {
     keyButtons = parseKeyButtons(value);
     writeSetting(db, KEY_BUTTONS_KEY, keyButtons);
     broadcast(IPC.keysChanged, keyButtons);
+    control.notify('keys');
     return keyButtons;
   });
 
@@ -235,8 +247,20 @@ app.whenReady().then(() => {
   const songs = new SongService(db);
   ipcMain.handle(IPC.songList, (_event, query: string) => songs.list(String(query ?? '')));
   ipcMain.handle(IPC.songGet, (_event, id: number) => songs.get(Number(id)));
-  ipcMain.handle(IPC.songSave, (_event, input: SongInput) => songs.save(input));
-  ipcMain.handle(IPC.songRemove, (_event, id: number) => songs.remove(Number(id)));
+  // Los atajos muestran el título y la letra de la canción: el celular también los vuelve a pedir.
+  const songsChanged = () => {
+    control.notify('songs');
+    control.notify('shortcuts');
+  };
+  ipcMain.handle(IPC.songSave, (_event, input: SongInput) => {
+    const id = songs.save(input);
+    songsChanged();
+    return id;
+  });
+  ipcMain.handle(IPC.songRemove, (_event, id: number) => {
+    songs.remove(Number(id));
+    songsChanged();
+  });
 
   // FFmpeg va en el instalador; sin instalar, el que trae ffmpeg-static.
   const ffmpeg = app.isPackaged
@@ -283,6 +307,7 @@ app.whenReady().then(() => {
   ipcMain.handle(IPC.mediaRemove, async (_event, id: number) => {
     await media.remove(Number(id));
     control.notify('media');
+    control.notify('shortcuts');
   });
   // Lo que suben los celulares: la PC y los demás celulares tienen que verlo enseguida.
   const uploadMedia = async (name: string, body: NodeJS.ReadableStream) => {
@@ -421,6 +446,7 @@ app.whenReady().then(() => {
       media.convertVideos();
       control.notify('media');
       control.notify('themes');
+      control.notify('songs');
       shortcutsChanged();
       timersChanged();
       return { counts };
@@ -440,7 +466,10 @@ app.whenReady().then(() => {
   ipcMain.handle(IPC.dataImportSongs, () =>
     guarded(async () => {
       const files = await pickFiles('Importar canciones', 'Canciones (TXT, OpenLyrics y Holyrics)', SONG_EXTENSIONS);
-      return files.length ? songImporter.import(files) : { canceled: true as const };
+      if (!files.length) return { canceled: true as const };
+      const result = await songImporter.import(files);
+      control.notify('songs');
+      return result;
     }),
   );
   ipcMain.handle(IPC.dataExportSongs, () =>
@@ -516,12 +545,14 @@ app.whenReady().then(() => {
       control.notify('themes');
       control.notify('timers');
       control.notify('shortcuts');
+      control.notify('songs');
       return counts;
     },
     onChange: (info) => broadcast(IPC.lanInfoChanged, info),
   });
   store.subscribe((state) => lan.broadcast(state));
   app.on('will-quit', () => lan.stop());
+  media.removeLeftovers();
   // Los videos cargados antes de esta versión también se pasan a un formato que lea la tele.
   media.convertVideos();
   ipcMain.handle(IPC.lanInfo, () => lan.info);

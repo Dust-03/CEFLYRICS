@@ -262,6 +262,36 @@ test('las canciones se pasan con Siguiente y Anterior', async () => {
   await expect(output.locator('.cef-body')).toHaveText('Uno');
 });
 
+test('lo que se cambia en las canciones de la PC aparece solo en el celular', async () => {
+  const phone = await pairPhone();
+  await phone.locator('#control-tab-canciones').click();
+  const id = await operator.evaluate(() => window.ceflyrics.songs.save({ title: 'Nueva', author: '', text: 'Uno' }));
+  await phone.getByRole('button', { name: /Nueva/ }).click();
+  await expect(phone.locator('#control-diapositivas')).toContainText('Uno');
+
+  // La canción abierta también se actualiza, y se cierra si la borran.
+  await operator.evaluate(
+    (songId) => window.ceflyrics.songs.save({ id: songId, title: 'Nueva', author: '', text: 'Dos' }),
+    id,
+  );
+  await expect(phone.locator('#control-diapositivas')).toContainText('Dos');
+  await operator.evaluate((songId) => window.ceflyrics.songs.remove(songId), id);
+  await expect(phone.locator('#control-diapositivas')).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: /Nueva/ })).toHaveCount(0);
+});
+
+test('los botones de salida que se cambian en la PC aparecen solos en el celular', async () => {
+  const phone = await pairPhone();
+  const before = await operator.evaluate(async () => {
+    const buttons = await window.ceflyrics.keys.get();
+    await window.ceflyrics.keys.save(buttons.map((button, index) => (index ? button : { ...button, label: 'Tapar' })));
+    return buttons;
+  });
+  await expect(phone.getByRole('button', { name: 'Tapar' })).toBeVisible();
+  await operator.evaluate((buttons) => window.ceflyrics.keys.save(buttons), before);
+  await expect(phone.getByRole('button', { name: 'Tapar' })).toHaveCount(0);
+});
+
 test('las fotos se ven y salen al aire, y los modos funcionan', async () => {
   const photo = join(dir, 'foto.png');
   writeFileSync(photo, PNG);

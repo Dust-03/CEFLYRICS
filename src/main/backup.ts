@@ -135,10 +135,15 @@ export class BackupService {
     const settings = this.db.prepare(`SELECT key, value_json FROM settings WHERE key IN (${place})`).all(...SETTINGS);
 
     const files: DataFile[] = [];
-    for (const { sha256, ext } of tables.media as { sha256: string; ext: string }[]) {
+    const missing: string[] = [];
+    for (const { sha256, ext, original_name } of tables.media as Record<string, string>[]) {
       for (const name of [`${sha256}.${ext}`, `${sha256}.thumb.jpg`]) {
         const file = join(this.mediaFolder, name);
-        if (!existsSync(file)) continue;
+        if (!existsSync(file)) {
+          // La miniatura se vuelve a armar sola; el original no.
+          if (!name.endsWith('.thumb.jpg')) missing.push(original_name);
+          continue;
+        }
         const hash = CONVERTIBLE.test(name) ? await hashFile(file) : undefined;
         files.push({ name, size: (await stat(file)).size, sha256: hash });
       }
@@ -158,7 +163,7 @@ export class BackupService {
     } finally {
       await rm(temp, { force: true });
     }
-    return counts(tables, bibles.length);
+    return { ...counts(tables, bibles.length), ...(missing.length ? { missing } : {}) };
   }
 
   // Reemplaza lo de esta PC. Primero se copian los archivos: si algo falla, los datos quedan igual.
@@ -257,8 +262,13 @@ export class BackupService {
     })();
   }
 
-  private async removeUnusedFiles({ files }: Header) {
-    const kept = new Set(files.map(({ name }) => name));
+  private async removeUnusedFiles({ files, tables }: Header) {
+    // Un medio que faltaba en la otra PC no se borra de esta, si acá está.
+    const listed = (tables.media as { sha256: string; ext: string }[]).flatMap(({ sha256, ext }) => [
+      `${sha256}.${ext}`,
+      `${sha256}.thumb.jpg`,
+    ]);
+    const kept = new Set([...files.map(({ name }) => name), ...listed]);
     for (const name of await readdir(this.mediaFolder)) {
       // Los datos ya se reemplazaron: un video viejo que se está reproduciendo no debe dar error.
       if (FILE_NAME.test(name) && !kept.has(name))

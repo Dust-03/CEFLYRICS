@@ -41,6 +41,42 @@ test('los libros se separan por testamento, con el color de su grupo', async () 
   expect(await color(1)).not.toBe(await color(40));
 });
 
+test('el número queda pegado al nombre del libro, y entra en la ficha', async () => {
+  const names = await operator.locator('button.book').allTextContents();
+  const numbered = names.map((name) => name.trim()).filter((name) => /^\d/.test(name));
+  expect(numbered.length).toBeGreaterThan(0);
+  // Espacio de no separación: con uno común el nombre se parte en dos renglones.
+  expect(numbered.filter((name) => !/^\d\u00a0/.test(name))).toEqual([]);
+  const wide = await operator
+    .locator('button.book')
+    .evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent?.trim()));
+  expect(wide).toEqual([]);
+});
+
+test('el buscador espera a que se termine de escribir', async () => {
+  // Cuenta las búsquedas que llegan al proceso principal.
+  await app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as any)._invokeHandlers;
+    const search = handlers.get('bible:search');
+    (globalThis as any).searches = 0;
+    handlers.set('bible:search', (...args: unknown[]) => {
+      (globalThis as any).searches++;
+      return search(...args);
+    });
+  });
+  // Las letras se escriben desde la ventana: las de Playwright pasan por el proceso principal y se atrasan
+  // mientras busca.
+  await operator.locator('#biblia-buscar').evaluate(async (el: HTMLInputElement) => {
+    for (const letter of 'jn 3 16') {
+      el.value += letter;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((done) => setTimeout(done, 10));
+    }
+  });
+  await expect(verses().first()).toContainText('de tal manera amó');
+  expect(await app.evaluate(() => (globalThis as any).searches)).toBe(1);
+});
+
 test('un versículo imprevisto llega al aire solo con el teclado, y no antes de confirmarlo', async () => {
   const start = Date.now();
   await operator.locator('#biblia-buscar').fill('jn 3 16');

@@ -106,6 +106,10 @@ textarea.s-canciones {
   color: var(--live);
 }
 
+.more.s-canciones {
+  padding: 8px 10px;
+}
+
 .slides.s-canciones {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));

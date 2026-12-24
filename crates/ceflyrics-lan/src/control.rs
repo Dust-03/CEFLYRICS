@@ -162,6 +162,14 @@ impl Control {
         Ok(token)
     }
 
+    /// Saca un celular, y con él sus boletos y pedidos: el próximo vuelve a usar su número. Devuelve los
+    /// pedidos que quedaron sin contestar.
+    pub fn unlink(&mut self, id: i64) -> Vec<i64> {
+        self.devices.retain(|device| device.id != id);
+        self.tickets.retain(|_, ticket| ticket.device_id != id);
+        self.requests.extract_if(|_, request| request.device_id == id).map(|(id, _)| id).collect()
+    }
+
     pub fn device_with_token(&self, token: &str) -> Option<i64> {
         let hash = hash_of(token);
         self.devices.iter().find(|device| device.token_hash == hash).map(|device| device.id)
@@ -262,6 +270,20 @@ mod tests {
 
         let ticket = control.issue_ticket(1, DataAction::Export, None, 0);
         control.devices.clear();
+        assert!(!control.use_ticket(&ticket, DataAction::Export, 1));
+    }
+
+    #[test]
+    fn lo_que_quedo_de_un_celular_desvinculado_no_pasa_al_siguiente() {
+        let mut control = control();
+        control.pair("a", &json!("123456"), &json!("x"), 0).unwrap();
+        let ticket = control.issue_ticket(1, DataAction::Export, None, 0);
+        let (answer, _answered) = oneshot::channel();
+        control.requests.insert(7, Request { device_id: 1, answer });
+        assert_eq!(control.unlink(1), [7]);
+        control.pair("a", &json!("123456"), &json!("otro"), 0).unwrap();
+        assert_eq!(control.list()[0].id, 1);
+        assert!(control.requests.is_empty());
         assert!(!control.use_ticket(&ticket, DataAction::Export, 1));
     }
 

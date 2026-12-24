@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 import {
   cleanDeviceName,
   cleanMediaDetail,
+  ASK_MS,
   type DataAction,
   type DataAnswer,
   type LanDataRequest,
@@ -23,8 +24,7 @@ const LOCK_MS = 60_000;
 const AUTH_MS = 5000;
 // El celular lo entiende como "te desvincularon".
 const REJECTED = 4001;
-// Lo que espera la PC a que alguien conteste, y lo que dura el permiso para bajar o subir el archivo.
-const ASK_MS = 60_000;
+// Lo que dura el permiso para bajar o subir el archivo.
 const TICKET_MS = 120_000;
 // Subir varios videos por Wi-Fi puede tardar: el boleto de medios dura más y sirve una vez por archivo.
 export const MEDIA_TICKET_MS = 30 * 60_000;
@@ -75,7 +75,7 @@ export class LanControl {
   private failures = new Map<string, Attempts>();
   private allFailures: Attempts = { count: 0, lockedUntil: 0 };
   private sessions = new Map<WebSocket, Session>();
-  private requests = new Map<number, { deviceId: number; finish: (allowed: boolean) => void }>();
+  private requests = new Map<number, { deviceId: number; finish: (allowed: boolean) => void; cancel: () => void }>();
   private nextRequest = 1;
   private tickets = new Map<string, { deviceId: number; action: DataAction; expires: number; uses: number }>();
 
@@ -128,6 +128,9 @@ export class LanControl {
   unlink(id: number) {
     this.devices = this.devices.filter((device) => device.id !== id);
     this.save();
+    // El número se vuelve a usar con el próximo celular: no le pueden quedar boletos ni pedidos de este.
+    for (const [ticket, { deviceId }] of this.tickets) if (deviceId === id) this.tickets.delete(ticket);
+    for (const { deviceId, cancel } of this.requests.values()) if (deviceId === id) cancel();
     for (const [socket, session] of this.sessions) {
       if (session.deviceId !== id) continue;
       // Se saca ya: mientras termina de cerrarse, la conexión todavía puede mandar.
@@ -221,7 +224,7 @@ export class LanControl {
       };
       const timer = setTimeout(cancel, ASK_MS);
       socket.on('close', cancel);
-      this.requests.set(id, { deviceId, finish });
+      this.requests.set(id, { deviceId, finish, cancel });
       this.options.askPermission({ id, device: device.name, action, ...(media && { media }) });
     });
   }
@@ -273,7 +276,7 @@ export class LanControl {
   }
 
   // Avisa que cambió una lista, para que los celulares la vuelvan a pedir.
-  notify(list: 'shortcuts' | 'timers' | 'media' | 'themes') {
+  notify(list: 'shortcuts' | 'timers' | 'media' | 'themes' | 'songs' | 'keys') {
     this.send({ t: list });
   }
 

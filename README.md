@@ -3,7 +3,7 @@
 Programa de escritorio para proyectar versículos, letras, fotos, videos y temporizadores en el
 culto. Funciona sin internet: las teles y los celulares se conectan por la red local.
 
-Versión actual: **1.4.0**.
+Lo que cambió en cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Qué hace
 
@@ -67,7 +67,7 @@ biblias, y para pasar todo a otra PC en un solo archivo.
 
 Hace falta Windows 10 u 11 de 64 bits.
 
-1. Abrí `CEFLYRICS-Instalador-1.4.0.exe`. Como no tiene firma digital, Windows puede avisar: tocá
+1. Abrí `CEFLYRICS-Instalador-<versión>.exe`. Como no tiene firma digital, Windows puede avisar: tocá
    **Más información** y **Ejecutar de todas formas**.
 2. Seguí los pasos y aceptá el permiso de administrador. El instalador crea la regla del firewall, y
    no hace falta instalar nada más. Si a un Windows 10 viejo le falta WebView2, lo descarga de Microsoft.
@@ -95,7 +95,6 @@ Desde la PC se ve qué celulares están conectados y se puede desvincular cualqu
 ## Limitaciones
 
 - El video en las teles no va sincronizado cuadro a cuadro con el proyector.
-- Todavía no se importan las canciones de Holyrics.
 - La conexión por la red local va sin cifrar: conviene que el Wi-Fi tenga clave.
 
 ## Desarrollo
@@ -111,7 +110,7 @@ npm run test:app   # pruebas de la app
 npm run test:sync  # pruebas de sincronía del prototipo
 npm run check      # tipos, ESLint y formato
 npm run capturas   # capturas de la interfaz bíblica, en release/capturas-<versión>/
-npm run apk        # app de Android, en resources/
+npm run apk        # app de Android, en resources/ y descargas/
 npm run dist       # instalador, en release/
 ```
 

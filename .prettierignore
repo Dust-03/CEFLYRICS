@@ -10,3 +10,4 @@ prototype/media/
 package-lock.json
 *.md
 graphify-out/
+crates/ceflyrics-lan/src/pantalla.html

@@ -8,6 +8,8 @@ export default ts.config(
     ignores: [
       'out/',
       'release/',
+      'out-rust/',
+      'target/',
       'node_modules/',
       'test-results/',
       'playwright-report/',

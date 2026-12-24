@@ -1,13 +1,12 @@
 //! Canciones con diapositivas y búsqueda FTS5. Port de `src/main/songs.ts`.
 
+use ceflyrics_core::lan::MAX_SONG_RESULTS;
 use ceflyrics_core::song_text::{SongSlide, parse_song_text};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 pub use ceflyrics_core::api::{Song, SongInput, SongSummary};
 
 use crate::{Result, StoreError};
-
-const MAX_RESULTS: i64 = 300;
 
 pub fn fts_query(text: &str) -> Option<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -35,7 +34,7 @@ impl<'a> SongService<'a> {
             None => {
                 let mut statement =
                     self.db.prepare("SELECT id, title, author FROM songs ORDER BY title COLLATE NOCASE LIMIT ?1")?;
-                let rows = statement.query_map(params![MAX_RESULTS], summary_from_row)?;
+                let rows = statement.query_map(params![MAX_SONG_RESULTS as i64], summary_from_row)?;
                 Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
             }
             Some(match_query) => {
@@ -44,7 +43,7 @@ impl<'a> SongService<'a> {
                      JOIN songs s ON s.id = songs_fts.rowid
                      WHERE songs_fts MATCH ?1 ORDER BY rank LIMIT ?2",
                 )?;
-                let rows = statement.query_map(params![match_query, MAX_RESULTS], summary_from_row)?;
+                let rows = statement.query_map(params![match_query, MAX_SONG_RESULTS as i64], summary_from_row)?;
                 Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
             }
         }

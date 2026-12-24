@@ -60,6 +60,14 @@ fn window_action(window: tauri::WebviewWindow, action: &str) {
     windows::window_action(&window, action);
 }
 
+// El de Windows y no el del complemento de diálogos, que en el hilo de la ventana no se puede esperar.
+fn show_error(title: &str, message: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (title, message) = (wide(title), wide(message));
+    unsafe { MessageBoxW(std::ptr::null_mut(), message.as_ptr(), title.as_ptr(), MB_ICONERROR) };
+}
+
 fn main() {
     let user_data = user_data();
     std::fs::create_dir_all(&user_data).expect("No se pudo crear la carpeta de datos");
@@ -83,7 +91,15 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![call, dispatch, window_action])
         .setup(move |tauri_app| {
-            let app = App::open(tauri_app.handle(), user_data, resources())?;
+            let file = user_data.join("ceflyrics.db");
+            let app = App::open(tauri_app.handle(), user_data, resources()).unwrap_or_else(|error| {
+                // Sin esto el programa se cierra sin decir por qué.
+                show_error(
+                    "CEFLYRICS no puede abrir sus datos",
+                    &format!("{error}\n\nArchivo: {}\nNo lo borres: ahí están las canciones.", file.display()),
+                );
+                std::process::exit(1)
+            });
             tauri_app.manage(app.clone());
             app.start();
             windows::create_operator(&app)?;

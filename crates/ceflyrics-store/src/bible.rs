@@ -1,7 +1,6 @@
 //! Biblia: listado, libros, capítulos, versículos y búsqueda por cita o por texto (FTS5).
 //! Port de `src/main/bible/service.ts`.
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use ceflyrics_core::reference::{parse_reference, reference_range};
@@ -25,13 +24,11 @@ fn exact_fts_query(text: &str) -> Option<String> {
 
 pub struct BibleService<'a> {
     db: &'a Connection,
-    // Solo se conserva la versión consultada más recientemente.
-    book_cache: RefCell<Option<(String, Vec<BibleBook>)>>,
 }
 
 impl<'a> BibleService<'a> {
     pub fn new(db: &'a Connection) -> Self {
-        Self { db, book_cache: RefCell::new(None) }
+        Self { db }
     }
 
     pub fn list(&self) -> Result<Vec<BibleInfo>> {
@@ -45,11 +42,6 @@ impl<'a> BibleService<'a> {
     }
 
     pub fn books(&self, code: &str) -> Result<Vec<BibleBook>> {
-        if let Some((cached_code, books)) = self.book_cache.borrow().as_ref() {
-            if cached_code == code {
-                return Ok(books.clone());
-            }
-        }
         let mut statement = self.db.prepare(
             "SELECT bk.book_no AS book, bk.name,
                     COALESCE((SELECT MAX((v.vid / 1000) % 1000) FROM verses v
@@ -62,7 +54,6 @@ impl<'a> BibleService<'a> {
                 Ok(BibleBook { book: row.get(0)?, name: row.get(1)?, chapters: row.get(2)? })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        *self.book_cache.borrow_mut() = Some((code.to_string(), books.clone()));
         Ok(books)
     }
 
@@ -145,7 +136,13 @@ impl<'a> BibleService<'a> {
     }
 
     fn with_labels(&self, code: &str, rows: Vec<(i64, String)>) -> Result<Vec<BibleVerse>> {
-        let names: HashMap<i64, String> = self.books(code)?.into_iter().map(|book| (book.book, book.name)).collect();
+        // Solo los nombres, y siempre de la base: una versión se puede borrar y volver a importar.
+        let mut statement = self.db.prepare(
+            "SELECT bk.book_no, bk.name FROM bible_books bk JOIN bibles b ON b.id = bk.bible_id WHERE b.code = ?1",
+        )?;
+        let names: HashMap<i64, String> = statement
+            .query_map(params![code], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(rows
             .into_iter()
             .map(|(vid, text)| {

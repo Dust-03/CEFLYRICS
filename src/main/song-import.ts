@@ -136,16 +136,31 @@ export function parseHolyricsJson(json: string): SongEntry[] {
   });
 }
 
-function fileNameFor(title: string, used: Set<string>) {
-  const clean =
-    title
-      .replace(/[<>:"/\\|?*\p{Cc}]/gu, '')
-      .replace(/[. ]+$/, '')
-      .trim() || 'Canción';
-  let name = clean;
-  for (let copy = 2; used.has(name.toLowerCase()); copy++) name = `${clean} (${copy})`;
-  used.add(name.toLowerCase());
-  return `${name}.txt`;
+// Windows reserva estos nombres para aparatos, aun con extensión.
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d) *(\.|$)/i;
+
+function fileNameFor(title: string) {
+  const clean = title.replace(/[<>:"/\\|?*\p{Cc}]/gu, '').trim();
+  // Un nombre de más de 255 no se puede crear; 100 deja lugar a la carpeta y al número de copia.
+  const short =
+    Array.from(clean)
+      .slice(0, 100)
+      .join('')
+      .replace(/[. ]+$/, '') || 'Canción';
+  return RESERVED.test(short) ? `_${short}` : short;
+}
+
+// Nunca pisa un archivo distinto que ya estaba en la carpeta: prueba con (2), (3)…
+async function writeNew(folder: string, name: string, content: string) {
+  for (let copy = 1; ; copy++) {
+    const file = join(folder, copy === 1 ? `${name}.txt` : `${name} (${copy}).txt`);
+    try {
+      return await writeFile(file, content, { flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if ((await readFile(file, 'utf8').catch(() => null)) === content) return;
+    }
+  }
 }
 
 export class SongImporter {
@@ -207,11 +222,10 @@ export class SongImporter {
   // Una canción por archivo, en el mismo formato con el que se escribe la letra.
   async export(folder: string) {
     await mkdir(folder, { recursive: true });
-    const used = new Set<string>();
     const summaries = this.songs.all();
     for (const { id, title } of summaries) {
       const song = this.songs.get(id);
-      if (song) await writeFile(join(folder, fileNameFor(title, used)), toSongText(song.slides));
+      if (song) await writeNew(folder, fileNameFor(title), toSongText(song.slides));
     }
     return summaries.length;
   }

@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use ceflyrics_core::lan::ASK_MS;
 use ceflyrics_core::state::{Action, OnAirState};
 use futures_channel::oneshot;
 use gloo_timers::callback::{Interval, Timeout};
@@ -18,6 +19,8 @@ const TOKEN_KEY: &str = "cef-control-token";
 const RECONNECT_MS: u32 = 1500;
 const PING_MS: u32 = 5000;
 const SILENT_MS: f64 = 12_000.0;
+// Lo que se espera una respuesta. Un pedido de permiso tarda lo que tarde alguien en contestarlo en la PC.
+const CALL_MS: u32 = 15_000;
 const REJECTED_CODE: u16 = 4001;
 
 pub enum Event {
@@ -27,6 +30,8 @@ pub enum Event {
     Timers,
     Media,
     Themes,
+    Songs,
+    Keys,
     /// Lo desvincularon desde la PC.
     Rejected,
 }
@@ -143,6 +148,8 @@ impl Inner {
             Some("timers") => (self.listener)(Event::Timers),
             Some("media") => (self.listener)(Event::Media),
             Some("themes") => (self.listener)(Event::Themes),
+            Some("songs") => (self.listener)(Event::Songs),
+            Some("keys") => (self.listener)(Event::Keys),
             Some("pong") => {
                 if let (Some(sent_at), Some(server_time)) = (message["c"].as_f64(), message["s"].as_f64()) {
                     self.on_pong(sent_at, server_time);
@@ -232,7 +239,7 @@ impl Connection {
         self.0.try_get_value()
     }
 
-    /// None: sin conexión, o la PC no pudo.
+    /// None: sin conexión, o la PC no pudo o no respondió.
     pub async fn call<T: DeserializeOwned>(self, method: &str, args: Value) -> Option<T> {
         let answer = {
             let inner = self.inner()?;
@@ -243,6 +250,9 @@ impl Connection {
                 inner.pending.borrow_mut().remove(&id);
                 return None;
             }
+            let wait = if method == "data.request" { ASK_MS + 10_000 } else { CALL_MS };
+            // Al sacarlo, a quien esperaba le llega que no hubo respuesta. Si ya la tuvo, no hay nada que sacar.
+            Timeout::new(wait, move || drop(inner.pending.borrow_mut().remove(&id))).forget();
             answer
         };
         serde_json::from_value(answer.await.ok()?).ok()

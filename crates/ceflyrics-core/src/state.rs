@@ -68,6 +68,9 @@ impl OutputMode {
 #[serde(rename_all = "camelCase")]
 pub struct OnAirState {
     pub rev: u64,
+    // La revisión en la que se mandó al aire lo que se ve: distingue un reenvío de cualquier otro cambio.
+    #[serde(default)]
+    pub slide_rev: u64,
     pub slide: Option<Slide>,
     pub mode: OutputMode,
     pub timers: Vec<TimerRun>,
@@ -82,7 +85,7 @@ impl Default for OnAirState {
 
 impl OnAirState {
     pub fn initial() -> Self {
-        OnAirState { rev: 0, slide: None, mode: OutputMode::Live, timers: Vec::new(), shown_timer: None }
+        OnAirState { rev: 0, slide_rev: 0, slide: None, mode: OutputMode::Live, timers: Vec::new(), shown_timer: None }
     }
 }
 
@@ -100,9 +103,13 @@ pub enum Action {
 
 pub fn reduce(state: &OnAirState, action: Action) -> OnAirState {
     match action {
-        Action::ShowSlide { slide } => {
-            OnAirState { rev: state.rev + 1, slide: Some(slide), mode: OutputMode::Live, ..state.clone() }
-        }
+        Action::ShowSlide { slide } => OnAirState {
+            rev: state.rev + 1,
+            slide_rev: state.rev + 1,
+            slide: Some(slide),
+            mode: OutputMode::Live,
+            ..state.clone()
+        },
         Action::Clear => {
             // Sin nada que limpiar, no hay cambio. Los temporizadores siguen corriendo.
             if state.slide.is_none() && state.mode == OutputMode::Live && state.shown_timer.is_none() {
@@ -258,6 +265,17 @@ mod tests {
         assert_eq!(cleared.slide, None);
         assert_eq!(cleared.mode, OutputMode::Live);
         assert_eq!(cleared.rev, 2);
+    }
+
+    // Con esto la salida distingue un reenvío (un video terminado vuelve a empezar) de otro cambio.
+    #[test]
+    fn solo_mandar_algo_al_aire_cambia_la_revision_de_lo_enviado() {
+        let shown = reduce(&OnAirState::initial(), Action::ShowSlide { slide: slide() });
+        let covered = reduce(&shown, Action::ToggleMode { mode: OverrideMode::Background });
+        let timed = reduce(&covered, Action::TimerRun { run: run("t", Some(1.0)) });
+        assert_eq!([shown.slide_rev, covered.slide_rev, timed.slide_rev], [1, 1, 1]);
+        assert_eq!(reduce(&timed, Action::ShowSlide { slide: slide() }).slide_rev, timed.rev + 1);
+        assert_eq!(serde_json::to_value(&timed).unwrap()["slideRev"], 1);
     }
 
     #[test]

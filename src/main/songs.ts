@@ -1,8 +1,7 @@
 import type { Song, SongInput, SongSummary } from '@shared/api';
+import { MAX_SONG_RESULTS } from '@shared/lan';
 import { parseSongText, type SongSlide } from '@shared/song-text';
 import type { Db } from './db/database';
-
-const MAX_RESULTS = 300;
 
 function ftsQuery(text: string) {
   const words = text.trim().split(/\s+/).filter(Boolean);
@@ -17,7 +16,7 @@ export class SongService {
     if (!match) {
       return this.db
         .prepare('SELECT id, title, author FROM songs ORDER BY title COLLATE NOCASE LIMIT ?')
-        .all(MAX_RESULTS) as SongSummary[];
+        .all(MAX_SONG_RESULTS) as SongSummary[];
     }
     return this.db
       .prepare(
@@ -25,7 +24,7 @@ export class SongService {
          JOIN songs s ON s.id = songs_fts.rowid
          WHERE songs_fts MATCH ? ORDER BY rank LIMIT ?`,
       )
-      .all(match, MAX_RESULTS) as SongSummary[];
+      .all(match, MAX_SONG_RESULTS) as SongSummary[];
   }
 
   // Sin el tope de la lista: para importar sin duplicar y para exportar, hacen falta todas.

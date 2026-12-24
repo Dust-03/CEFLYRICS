@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Song, SongSummary } from '@shared/api';
+  import { MAX_SONG_RESULTS } from '@shared/lan';
   import { labelName, toSongText } from '@shared/song-text';
   import type { PreviewItem } from './preview-item';
 
@@ -10,11 +11,12 @@
     onPreview: (item: PreviewItem) => void;
     onAir: (item: PreviewItem) => void;
     openSongId: number | undefined;
+    rev: number;
     saved: Set<string>;
     onToggleShortcut: (ref: string) => void;
     onChange: () => void;
   };
-  let { home, onAirKey, onPreview, onAir, openSongId, saved, onToggleShortcut, onChange }: Props = $props();
+  let { home, onAirKey, onPreview, onAir, openSongId, rev, saved, onToggleShortcut, onChange }: Props = $props();
 
   const api = window.ceflyrics.songs;
   const EXAMPLE =
@@ -26,9 +28,13 @@
   let selected = $state(-1);
   let editing = $state(false);
   let confirmDelete = $state(false);
+  let removeError = $state('');
   let form = $state({ id: undefined as number | undefined, title: '', author: '', text: '' });
   let error = $state('');
   let slideList = $state<HTMLElement>();
+  // El formulario como se abrió, y lo que se quiso abrir mientras tenía cambios sin guardar.
+  let original = '';
+  let leaving = $state<() => void>();
 
   let typing: ReturnType<typeof setTimeout> | undefined;
 
@@ -37,6 +43,11 @@
     songs = await api.list(query);
   }
   refresh();
+
+  // Al importar se vuelve a leer la lista, sin tocar lo que está abierto o a medio escribir.
+  $effect(() => {
+    if (rev) untrack(refresh);
+  });
 
   $effect(() => {
     if (home) untrack(goHome);
@@ -57,37 +68,57 @@
     typing = setTimeout(refresh, 90);
   }
 
-  async function open(id: number) {
+  function unlessDirty(action: () => void) {
+    if (editing && JSON.stringify(form) !== original) leaving = action;
+    else action();
+  }
+
+  function discard() {
+    const action = leaving;
+    leaving = undefined;
+    editing = false;
+    action?.();
+  }
+
+  const open = (id: number) => unlessDirty(() => show(id));
+
+  async function show(id: number) {
     song = await api.get(id);
     selected = -1;
     editing = false;
     confirmDelete = false;
+    removeError = '';
   }
 
   // Un atajo puede pedir abrir una canción desde otro menú.
   $effect(() => {
-    if (openSongId) open(openSongId);
+    const id = openSongId;
+    if (id) untrack(() => open(id));
   });
 
-  function startNew() {
-    form = { id: undefined, title: '', author: '', text: '' };
-    song = null;
+  function edit(values: typeof form) {
+    form = values;
+    original = JSON.stringify(values);
+    leaving = undefined;
     error = '';
     editing = true;
   }
 
+  const startNew = () =>
+    unlessDirty(() => {
+      song = null;
+      edit({ id: undefined, title: '', author: '', text: '' });
+    });
+
   function startEdit() {
-    if (!song) return;
-    form = { id: song.id, title: song.title, author: song.author, text: toSongText(song.slides) };
-    error = '';
-    editing = true;
+    if (song) edit({ id: song.id, title: song.title, author: song.author, text: toSongText(song.slides) });
   }
 
   async function save() {
     try {
       const id = await api.save($state.snapshot(form));
       await refresh();
-      await open(id);
+      await show(id);
       onChange();
     } catch (err) {
       error = (err as Error).message.replace(/^.*Error: /, '');
@@ -96,8 +127,13 @@
 
   async function remove() {
     if (!song) return;
-    await api.remove(song.id);
-    song = null;
+    removeError = '';
+    try {
+      await api.remove(song.id);
+      song = null;
+    } catch {
+      removeError = 'No se pudo borrar. Probá de nuevo en un momento.';
+    }
     confirmDelete = false;
     await refresh();
     onChange();
@@ -162,6 +198,11 @@
       {:else}
         <li class="empty">{query ? 'No hay canciones con esa búsqueda' : 'Todavía no hay canciones'}</li>
       {/each}
+      {#if songs.length >= MAX_SONG_RESULTS}
+        <li class="hint more">
+          La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribí más del título o de la letra.
+        </li>
+      {/if}
     </ul>
   </div>
 
@@ -177,6 +218,13 @@
           con // solo se ven en el retorno.
         </p>
         {#if error}<p id="cancion-error" class="error">{error}</p>{/if}
+        {#if leaving}
+          <div class="actions" role="alert">
+            <span>Hay cambios sin guardar.</span>
+            <button id="cancion-descartar" class="live" onclick={discard}>Descartarlos</button>
+            <button id="cancion-seguir" onclick={() => (leaving = undefined)}>Seguir escribiendo</button>
+          </div>
+        {/if}
         <div class="actions">
           <button id="cancion-guardar" class="primary" onclick={save}>Guardar</button>
           <button onclick={() => (editing = false)}>Cancelar</button>
@@ -187,6 +235,7 @@
         <div>
           <h3>{song.title}</h3>
           {#if song.author}<small>{song.author}</small>{/if}
+          {#if removeError}<p class="error" role="alert">{removeError}</p>{/if}
         </div>
         <div class="head-tools">
           <div class="slide-navigation" aria-label="Navegar diapositivas">
@@ -353,6 +402,10 @@
   .error {
     margin: 0;
     color: var(--live);
+  }
+
+  .more {
+    padding: 8px 10px;
   }
 
   .slides {

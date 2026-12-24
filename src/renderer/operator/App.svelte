@@ -59,7 +59,7 @@
     { id: 'datos', label: 'Importar y exportar', hint: 'Canciones, Biblias y copias de todo', icon: 'transfer' },
   ] as const;
   let settingsTab = $state<(typeof SETTINGS)[number]['id']>('estilos');
-  // Sube al importar: Biblia y Canciones se vuelven a armar con lo nuevo.
+  // Sube al importar: Biblia se vuelve a armar y Canciones relee su lista.
   let libraryRev = $state(0);
   let preview = $state<PreviewItem | null>(null);
   let onAirKey = $state<string>();
@@ -271,18 +271,17 @@
         </div>
         <div class="pane" hidden={tab !== 'canciones'}>
           {#if opened.canciones}
-            {#key libraryRev}
-              <SongsPanel
-                home={homes.canciones ?? 0}
-                {onAirKey}
-                {openSongId}
-                onPreview={showPreview}
-                onAir={sendToAir}
-                saved={savedRefs}
-                onToggleShortcut={toggleShortcut}
-                onChange={loadShortcuts}
-              />
-            {/key}
+            <SongsPanel
+              home={homes.canciones ?? 0}
+              {onAirKey}
+              {openSongId}
+              rev={libraryRev}
+              onPreview={showPreview}
+              onAir={sendToAir}
+              saved={savedRefs}
+              onToggleShortcut={toggleShortcut}
+              onChange={loadShortcuts}
+            />
           {/if}
         </div>
         <div class="pane" hidden={tab !== 'medios'}>

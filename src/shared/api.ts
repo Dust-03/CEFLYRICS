@@ -122,6 +122,8 @@ export type DataCounts = {
   timers: number;
   shortcuts: number;
   bibles: number;
+  // Solo al exportar: fotos y videos que no están en la carpeta y quedaron fuera de la copia.
+  missing?: string[];
 };
 export type DataResult = { canceled: true } | { counts: DataCounts } | { error: string };
 

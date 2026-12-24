@@ -181,6 +181,25 @@ test('cerrar la salida no cierra la app, y se puede volver a abrir', async () =>
   await expect(operator.locator('#estado-salida')).toContainText('Salida en');
 });
 
+test('si la pantalla de salida se cae, vuelve sola con lo que está al aire', async () => {
+  await app.evaluate(({ BrowserWindow }) => {
+    const { webContents } = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('output'))!;
+    return new Promise((resolve) => {
+      webContents.once('render-process-gone', resolve);
+      webContents.forcefullyCrashRenderer();
+    });
+  });
+  await dispatch(operator, { type: 'show-slide', slide: SLIDE });
+  // Después de la caída la página de Playwright no sirve más: se le pregunta a la ventana desde main.
+  const shown = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const { webContents } = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('output'))!;
+      if (webContents.isCrashed() || webContents.isLoading()) return '';
+      return webContents.executeJavaScript('document.querySelector(".cef-body")?.textContent ?? ""');
+    });
+  await expect.poll(shown).toBe(SLIDE.body);
+});
+
 // Algunas teles pintaban el trazo (text-stroke) encima de la letra y se veía toda negra: el contorno
 // va con sombras, que todo navegador pinta debajo del texto.
 test('el contorno va debajo de la letra, no encima', async () => {
@@ -217,6 +236,30 @@ test('el contorno va debajo de la letra, no encima', async () => {
   expect(style.body.split('rgb(0, 0, 0)').length - 1).toBe(24);
   expect(style.body).toContain('rgba(0, 0, 0, 0.6)');
   expect(style.title.split('rgb(0, 0, 0)').length - 1).toBe(24);
+});
+
+test('un video terminado vuelve a empezar solo si se lo manda de nuevo', async () => {
+  // El archivo no existe: alcanza para ver si la salida rearma el video o deja el que está.
+  const media = { kind: 'video', url: 'cef-media://media/no-existe.mp4', loop: false };
+  const slide = { body: '', title: 'Video', media };
+  const video = output.locator('.cef-media video');
+  const isSame = () => video.evaluate((element) => (element as any).__first === true);
+  const run = { id: 't', label: '', message: '', endsAt: Date.now() + 60_000, remainingMs: 0 };
+
+  await dispatch(operator, { type: 'show-slide', slide });
+  await video.evaluate((element) => ((element as any).__first = true));
+  // Mandado de nuevo antes de terminar, sigue donde iba.
+  await dispatch(operator, { type: 'show-slide', slide });
+  await expect.poll(() => output.evaluate(() => (window as any).__cefOutput.rev)).toBe(2);
+  expect(await isSame()).toBe(true);
+
+  await video.evaluate((element) => Object.defineProperty(element, 'ended', { value: true }));
+  await dispatch(operator, { type: 'timer-run', run });
+  await expect.poll(() => output.evaluate(() => (window as any).__cefOutput.rev)).toBe(3);
+  expect(await isSame()).toBe(true);
+
+  await dispatch(operator, { type: 'show-slide', slide });
+  await expect.poll(isSame).toBe(false);
 });
 
 test('la salida se ve igual en Electron y en un navegador', async () => {

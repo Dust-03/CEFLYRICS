@@ -49,7 +49,12 @@ function installBridge() {
   (window as any).ceflyrics = {
     dispatch: (action: unknown) => void invoke('dispatch', { action }),
     getState: method('state.get'),
-    songs: { list: method('songs.list'), get: method('songs.get'), save: method('songs.save') },
+    songs: {
+      list: method('songs.list'),
+      get: method('songs.get'),
+      save: method('songs.save'),
+      remove: method('songs.remove'),
+    },
     themes: { list: method('themes.list'), save: method('themes.save'), assign: method('themes.assign') },
     keys: { get: method('keys.list'), save: method('keys.save') },
   };
@@ -120,6 +125,22 @@ async function launchRust(exe: string, { env = process.env }: Launch): Promise<E
     const views = pages.filter(({ type }) => type === 'page');
     if (views.length < expected || views.some(({ url }) => url === 'about:blank')) throw new Error('Todavía no cargó');
   };
+  // Una página que se cayó no le sirve más a Playwright: se le pregunta directo al puerto.
+  const evaluateAfterCrash = async (view: string, expression: string) => {
+    const pages = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Record<string, string>[];
+    const socket = new WebSocket(
+      pages.find(({ type, url }) => type === 'page' && url.includes(view))!.webSocketDebuggerUrl,
+    );
+    const answer = new Promise<unknown>((done) => {
+      socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression } }));
+      socket.onmessage = ({ data }) => done(JSON.parse(data).result?.result?.value ?? '');
+    });
+    try {
+      return await Promise.race([answer, wait(1000).then(() => '')]);
+    } finally {
+      socket.close();
+    }
+  };
   const connect = async () => {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -174,6 +195,14 @@ async function launchRust(exe: string, { env = process.env }: Launch): Promise<E
         ),
       webContents: {
         getURL: () => page.url(),
+        once: (_event: 'render-process-gone', done: () => void) => void page.once('crash', done),
+        forcefullyCrashRenderer: async () =>
+          (await context.newCDPSession(page)).send('Page.crash').catch(() => {
+            // Se cayó antes de contestar.
+          }),
+        isCrashed: () => false,
+        isLoading: () => false,
+        executeJavaScript: (code: string) => evaluateAfterCrash(nameOf(page), code),
         sendInputEvent: ({ type, keyCode }: { type: string; keyCode: string }) => {
           keys = keys.then(() => (type === 'keyDown' ? page.keyboard.down(keyCode) : page.keyboard.up(keyCode)));
           later(keys);
@@ -199,6 +228,21 @@ async function launchRust(exe: string, { env = process.env }: Launch): Promise<E
     };
   };
 
+  const operator = () => windows().find((page) => nameOf(page) === 'operator')!;
+  // Avisa de cada pedido de ese tipo que hace la consola.
+  const spy = async (method: string, seen: () => void) => {
+    await operator().exposeFunction('__seen', seen);
+    await operator().evaluate((name) => {
+      const tauri = (window as any).__TAURI__;
+      const invoke = (command: string, args?: { method?: string }) => {
+        if (args?.method === name) (window as any).__seen();
+        return tauri.core.invoke(command, args);
+      };
+      // `core` no se deja cambiar: se pone otro en su lugar.
+      (window as any).__TAURI__ = { ...tauri, core: { ...tauri.core, invoke } };
+    }, method);
+  };
+
   let closed: Promise<void> | undefined;
   const app = {
     process: () => child,
@@ -212,7 +256,7 @@ async function launchRust(exe: string, { env = process.env }: Launch): Promise<E
     }),
     evaluate: async (action: (electron: unknown, arg: unknown) => unknown, arg: unknown) => {
       const dialog: Record<string, () => Promise<{ filePath?: string; filePaths?: string[] }>> = {};
-      const displays = await windows()[0].evaluate(async () => {
+      const displays = await operator().evaluate(async () => {
         const text = await (window as any).__TAURI__.core.invoke('call', { method: 'output.info', args: [] });
         return JSON.parse(text).displays as number;
       });
@@ -221,6 +265,12 @@ async function launchRust(exe: string, { env = process.env }: Launch): Promise<E
           dialog,
           screen: { getAllDisplays: () => Array.from({ length: displays }) },
           BrowserWindow: { getAllWindows: () => windows().map(windowOf) },
+          ipcMain: {
+            _invokeHandlers: {
+              get: () => () => {},
+              set: (channel: string, handler: () => void) => later(spy(channel.replace(':', '.'), () => handler())),
+            },
+          },
         },
         arg,
       );

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Shortcut } from '@shared/api';
   import type { PreviewItem } from './preview-item';
+  import { KIND_FILTERS, kindOf, reorderDrag, typeName } from './shortcut-list.svelte';
 
   type Props = {
     home: number;
@@ -15,21 +16,9 @@
   };
   let { home, shortcuts, onAirKey, onUse, onAir, toItem, onRemove, onReorder }: Props = $props();
 
-  const HOLD_MS = 250;
-  const MOVE_TOLERANCE_PX = 8;
-
-  const FILTERS = [
-    { id: 'all', label: 'Todo' },
-    { id: 'song', label: 'Canciones' },
-    { id: 'verse', label: 'Versículos' },
-    { id: 'image', label: 'Fotos' },
-    { id: 'video', label: 'Videos' },
-  ] as const;
+  const FILTERS = [{ id: 'all', label: 'Todo' }, ...KIND_FILTERS] as const;
 
   let filter = $state<(typeof FILTERS)[number]['id']>('all');
-  // Mientras se arrastra, el orden nuevo vive acá; se guarda al soltar.
-  let draft = $state<Shortcut[] | null>(null);
-  let draggingId = $state<number>();
 
   $effect(() => {
     if (home) untrack(goHome);
@@ -38,66 +27,22 @@
   function goHome() {
     filter = 'all';
   }
-  let hold: ReturnType<typeof setTimeout> | undefined;
-  let pressAt = { x: 0, y: 0 };
-  let justDragged = false;
-
-  const typeOf = (shortcut: Shortcut) => shortcut.media?.kind ?? shortcut.kind;
-  const TYPE_NAMES: Record<string, string> = { song: 'Canción', verse: 'Versículo', image: 'Foto', video: 'Video' };
-  const ordered = $derived(draft ?? shortcuts);
-  const visible = $derived(ordered.filter((item) => filter === 'all' || typeOf(item) === filter));
+  const drag = reorderDrag({ attribute: 'data-atajo-id', items: () => shortcuts, save: (ids) => onReorder(ids) });
+  const ordered = $derived(drag.items);
+  const visible = $derived(ordered.filter((item) => filter === 'all' || kindOf(item) === filter));
 
   function use(shortcut: Shortcut) {
-    if (!justDragged) onUse(shortcut);
+    if (!drag.justDragged) onUse(shortcut);
   }
 
   function airNow(shortcut: Shortcut) {
     const item = toItem(shortcut);
-    if (item && !justDragged) onAir(item);
+    if (item && !drag.justDragged) onAir(item);
   }
 
-  // Mantener apretado y arrastrar. Solo con "Todo": con un filtro no se ven todos los lugares.
+  // Solo con "Todo": con un filtro no se ven todos los lugares.
   function onPress(event: PointerEvent, shortcut: Shortcut) {
-    justDragged = false;
-    if (filter !== 'all' || event.button !== 0 || (event.target as HTMLElement).closest('.remove')) return;
-    const card = event.currentTarget as HTMLElement;
-    pressAt = { x: event.clientX, y: event.clientY };
-    hold = setTimeout(() => {
-      draggingId = shortcut.id;
-      draft = [...shortcuts];
-      card.setPointerCapture(event.pointerId);
-    }, HOLD_MS);
-  }
-
-  function onMove(event: PointerEvent) {
-    if (draggingId === undefined) {
-      const moved = Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y);
-      if (moved > MOVE_TOLERANCE_PX) clearTimeout(hold);
-      return;
-    }
-    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-atajo-id]');
-    const targetId = Number(over?.dataset.atajoId);
-    if (!draft || !targetId || targetId === draggingId) return;
-    const from = draft.findIndex((item) => item.id === draggingId);
-    const to = draft.findIndex((item) => item.id === targetId);
-    const next = [...draft];
-    next.splice(to, 0, ...next.splice(from, 1));
-    draft = next;
-  }
-
-  async function onRelease() {
-    clearTimeout(hold);
-    if (draggingId === undefined) return;
-    justDragged = true;
-    draggingId = undefined;
-    if (draft) await onReorder(draft.map((item) => item.id));
-    draft = null;
-  }
-
-  function onCancel() {
-    clearTimeout(hold);
-    draggingId = undefined;
-    draft = null;
+    drag.press(event, shortcut, filter === 'all' && !(event.target as HTMLElement).closest('.remove'));
   }
 </script>
 
@@ -121,13 +66,13 @@
       <div
         class="card"
         class:on-air={preview?.key === onAirKey}
-        class:dragging={shortcut.id === draggingId}
-        data-tipo={typeOf(shortcut)}
+        class:dragging={shortcut.id === drag.draggingId}
+        data-tipo={kindOf(shortcut)}
         data-atajo-id={shortcut.id}
         onpointerdown={(event) => onPress(event, shortcut)}
-        onpointermove={onMove}
-        onpointerup={onRelease}
-        onpointercancel={onCancel}
+        onpointermove={drag.move}
+        onpointerup={drag.release}
+        onpointercancel={drag.cancel}
       >
         <button
           class="open"
@@ -151,7 +96,7 @@
             <span class="text">{shortcut.text}</span>
           {/if}
           <span class="foot">
-            <small>{TYPE_NAMES[typeOf(shortcut)]}</small>
+            <small>{typeName(shortcut)}</small>
             <strong>{shortcut.title}</strong>
           </span>
         </button>

@@ -4,7 +4,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::{Value, json};
 
-use super::{Console, ItemKind, PreviewItem, Tab};
+use super::{Console, ItemKind, PreviewItem, REMOVE_FAILED, Tab};
 use crate::bridge::call;
 use crate::common::{Thumb, media_slide};
 
@@ -48,7 +48,10 @@ pub fn MediaPanel() -> impl IntoView {
                         _ => parts.push(format!("Se agregaron {added} archivos")),
                     }
                     if !rejected.is_empty() {
-                        parts.push(format!("Formato no compatible: {}", rejected.join(", ")));
+                        parts.push(format!(
+                            "No se pudieron agregar (formato no compatible o archivo vacío): {}",
+                            rejected.join(", ")
+                        ));
                     }
                     parts.join(". ")
                 }
@@ -58,13 +61,12 @@ pub fn MediaPanel() -> impl IntoView {
     };
     let remove = move |id: i64| {
         spawn_local(async move {
-            match call::<Value>("media.remove", json!([id])).await {
-                Ok(_) => {
-                    clear();
-                    // Un atajo puede haber quedado sin su medio.
-                    console.load_shortcuts();
-                }
-                Err(error) => message.set(error),
+            confirm_delete.set(false);
+            if call::<Value>("media.remove", json!([id])).await.is_ok() {
+                clear();
+                message.set(String::new());
+            } else {
+                message.set(REMOVE_FAILED.into());
             }
         });
     };
@@ -157,7 +159,25 @@ pub fn MediaPanel() -> impl IntoView {
             <div class="toolbar">
                 <button id="medio-agregar" class="primary" on:click=add>"+ Agregar fotos y videos"</button>
                 <div class="filters" role="group" aria-label="Filtrar">{filters}</div>
-                <label><input id="medio-repetir" type="checkbox" bind:checked=repeat /> " Repetir videos"</label>
+                <label>
+                    <input
+                        id="medio-repetir"
+                        type="checkbox"
+                        prop:checked=repeat
+                        on:change:target=move |event| {
+                            repeat.set(event.target().checked());
+                            // El video que ya está en la vista previa toma el cambio.
+                            let id = selected.get_untracked();
+                            let video = items.with_untracked(|items| {
+                                items.iter().find(|item| Some(item.id) == id && item.kind == MediaKind::Video).map(to_item)
+                            });
+                            if let Some(video) = video {
+                                console.show_preview(video);
+                            }
+                        }
+                    />
+                    " Repetir videos"
+                </label>
                 {tools}
             </div>
             {move || {

@@ -57,7 +57,8 @@
   $effect(() => {
     const code = version;
     api.books(code).then((value) => (books = value));
-    refresh(code);
+    // Sin untrack, cada tecla repetiría la búsqueda sin esperar a que se termine de escribir.
+    untrack(() => refresh(code));
   });
 
   let typing: ReturnType<typeof setTimeout> | undefined;
@@ -120,6 +121,8 @@
   }
 
   function chooseBook(value: number) {
+    // Una búsqueda que todavía no volvió no tiene que pisar el libro elegido.
+    searchRun++;
     query = '';
     book = value;
     chapter = undefined;
@@ -275,7 +278,7 @@
                 onclick={() => chooseBook(item.book)}
               >
                 <!-- El número no se separa del nombre: "1 Tesalonicenses" no se parte en dos renglones. -->
-                {item.name.replace(/^(d) /, '$1 ')}
+                {item.name.replace(/^(\d) /, '$1 ')}
               </button>
             {/each}
           </div>

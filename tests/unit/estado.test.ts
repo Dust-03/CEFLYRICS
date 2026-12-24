@@ -20,6 +20,18 @@ test('mostrar y limpiar', () => {
   expect(reduce(shown, { type: 'clear' })).toMatchObject({ slide: null, mode: 'live', rev: 2 });
 });
 
+// Con esto la salida distingue un reenvío (un video terminado vuelve a empezar) de otro cambio.
+test('solo mandar algo al aire cambia la revisión de lo enviado', () => {
+  const shown = reduce(initialState, { type: 'show-slide', slide });
+  const covered = reduce(shown, { type: 'toggle-mode', mode: 'background' });
+  const timed = reduce(covered, {
+    type: 'timer-run',
+    run: { id: 't', label: '', message: '', endsAt: 1, remainingMs: 0 },
+  });
+  expect([shown.slideRev, covered.slideRev, timed.slideRev]).toEqual([1, 1, 1]);
+  expect(reduce(timed, { type: 'show-slide', slide }).slideRev).toBe(timed.rev + 1);
+});
+
 test('limpiar sin nada al aire no genera un cambio', () => {
   expect(reduce(initialState, { type: 'clear' })).toBe(initialState);
 });

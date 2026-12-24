@@ -18,6 +18,12 @@ export type LanDataRequest =
 
 export const MAX_MEDIA_FILES = 100;
 
+// Hasta cuántas canciones devuelve la lista; las dos pantallas lo avisan.
+export const MAX_SONG_RESULTS = 300;
+
+// Lo que espera la PC a que alguien conteste un pedido del celular, que a su vez espera un poco más.
+export const ASK_MS = 60_000;
+
 // Lo que manda el celular no se cree tal cual: números enteros, sin negativos, y entre 1 y 100 archivos.
 export function cleanMediaDetail(input: unknown): MediaDetail | null {
   const value = (input ?? {}) as Record<string, unknown>;

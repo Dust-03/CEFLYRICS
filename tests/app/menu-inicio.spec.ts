@@ -78,3 +78,31 @@ test('con Negro puesto, mandar al aire desde la PC lo saca', async () => {
   await expect(output.locator('.cef-black')).not.toHaveClass(/cef-on/);
   await expect(output.locator('.cef-body')).toContainText('de tal manera');
 });
+
+test('una letra sin guardar no se pierde al abrir otra sin avisar', async () => {
+  await operator.locator('#tab-canciones').click();
+  await operator.locator('#cancion-nueva').click();
+  await operator.locator('#cancion-titulo').fill('Guardada');
+  await operator.locator('#cancion-letra').fill('Primera');
+  await operator.locator('#cancion-guardar').click();
+  await expect(operator.locator('#cancion-diapositivas')).toBeVisible();
+
+  await operator.locator('#cancion-nueva').click();
+  await operator.locator('#cancion-letra').fill('A medio escribir');
+
+  await operator.locator('#cancion-nueva').click();
+  await operator.locator('#cancion-seguir').click();
+  await expect(operator.locator('#cancion-letra')).toHaveValue('A medio escribir');
+
+  await operator.locator('button.song').first().click();
+  await expect(operator.locator('#cancion-letra')).toHaveValue('A medio escribir');
+  await operator.locator('#cancion-descartar').click();
+  await expect(operator.locator('#cancion-diapositivas')).toBeVisible();
+
+  // Descartar para empezar otra nueva deja el formulario vacío.
+  await operator.locator('#cancion-nueva').click();
+  await operator.locator('#cancion-letra').fill('Se descarta');
+  await operator.locator('#cancion-nueva').click();
+  await operator.locator('#cancion-descartar').click();
+  await expect(operator.locator('#cancion-letra')).toHaveValue('');
+});

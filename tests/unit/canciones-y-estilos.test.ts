@@ -98,9 +98,10 @@ test('un archivo importado dos veces ocupa lugar una sola vez, y se rechaza lo q
   writeFileSync(photo, 'contenido');
   writeFileSync(join(dir, 'copia.png'), 'contenido');
   writeFileSync(join(dir, 'virus.exe'), 'x');
+  writeFileSync(join(dir, 'vacio.png'), '');
 
-  const result = await media.add([photo, join(dir, 'copia.png'), join(dir, 'virus.exe')]);
-  expect(result).toEqual({ added: 1, rejected: ['virus.exe'] });
+  const result = await media.add([photo, join(dir, 'copia.png'), join(dir, 'virus.exe'), join(dir, 'vacio.png')]);
+  expect(result).toEqual({ added: 1, rejected: ['virus.exe', 'vacio.png'] });
   expect(await media.list()).toHaveLength(1);
   expect(readdirSync(folder)).toHaveLength(1);
 
@@ -126,6 +127,10 @@ test('el protocolo de medios sirve rangos y no sale de su carpeta', async () => 
 
   const escape = await media.serve(new Request('http://media/..%2F..%2Fprueba.db'));
   expect(escape.status).toBe(404);
+
+  // Un archivo vacío que ya estaba en la carpeta no corta la conexión.
+  writeFileSync(join(dir, 'media', url.split('/').pop()!), '');
+  expect((await media.serve(new Request(url.replace('cef-media:', 'http:')))).status).toBe(404);
 });
 
 test('la miniatura se hace una vez, se sirve y se borra con el archivo', async () => {

@@ -109,9 +109,11 @@ impl<'a> MediaService<'a> {
         Ok(true)
     }
 
-    pub fn add(&self, files: &[PathBuf]) -> Result<MediaAddResult> {
+    /// Devuelve también los ids de lo que se copió: son los que quizás haya que convertir.
+    pub fn add(&self, files: &[PathBuf]) -> Result<(MediaAddResult, Vec<i64>)> {
         fs::create_dir_all(&self.folder)?;
         let mut result = MediaAddResult { added: 0, rejected: Vec::new() };
+        let mut copied = Vec::new();
         for file in files {
             let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             let ext = file.extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -119,6 +121,12 @@ impl<'a> MediaService<'a> {
                 result.rejected.push(name);
                 continue;
             };
+            let size = fs::metadata(file)?.len() as i64;
+            // Un archivo vacío no se puede mostrar ni transmitir.
+            if size == 0 {
+                result.rejected.push(name);
+                continue;
+            }
             let sha256 = hash_file(file)?;
             let known: Option<String> = self
                 .db
@@ -129,22 +137,23 @@ impl<'a> MediaService<'a> {
                 continue;
             }
             fs::copy(file, self.folder.join(format!("{sha256}.{ext}")))?;
-            let size = fs::metadata(file)?.len() as i64;
             let kind_text = match kind {
                 MediaKind::Image => "image",
                 MediaKind::Video => "video",
             };
             // Si estaba anotado pero se perdió su archivo, pasa a apuntar al que se acaba de copiar.
-            self.db.execute(
+            copied.push(self.db.query_row(
                 "INSERT INTO media (sha256, kind, ext, original_name, size) VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (sha256) DO UPDATE SET ext = excluded.ext, size = excluded.size",
+                 ON CONFLICT (sha256) DO UPDATE SET ext = excluded.ext, size = excluded.size
+                 RETURNING id",
                 params![sha256, kind_text, ext, name, size],
-            )?;
+                |row| row.get(0),
+            )?);
             if known.is_none() {
                 result.added += 1;
             }
         }
-        Ok(result)
+        Ok((result, copied))
     }
 
     pub(crate) fn row(&self, id: i64) -> Result<Option<MediaRow>> {
@@ -158,11 +167,13 @@ impl<'a> MediaService<'a> {
             .optional()?)
     }
 
-    pub fn remove(&self, id: i64) -> Result<()> {
+    /// `release` espera a que ffmpeg suelte el video: Windows no deja borrar lo que otro está leyendo.
+    pub fn remove(&self, id: i64, release: impl FnOnce()) -> Result<()> {
         let Some(row) = self.row(id)? else {
             return Ok(());
         };
         self.db.execute("DELETE FROM media WHERE id = ?1", params![id])?;
+        release();
         for path in [
             self.folder.join(format!("{}.{}", row.sha256, row.ext)),
             self.folder.join(format!("{}.thumb.jpg", row.sha256)),
@@ -223,16 +234,17 @@ mod tests {
         fs::write(dir.path().join("foto.png"), "contenido").unwrap();
         fs::write(dir.path().join("copia.png"), "contenido").unwrap();
         fs::write(dir.path().join("virus.exe"), "x").unwrap();
+        fs::write(dir.path().join("vacio.png"), "").unwrap();
 
-        let result = media
-            .add(&[dir.path().join("foto.png"), dir.path().join("copia.png"), dir.path().join("virus.exe")])
-            .unwrap();
-        assert_eq!(result, MediaAddResult { added: 1, rejected: vec!["virus.exe".into()] });
+        let files = ["foto.png", "copia.png", "virus.exe", "vacio.png"].map(|name| dir.path().join(name));
+        let (result, copied) = media.add(&files).unwrap();
+        assert_eq!(result, MediaAddResult { added: 1, rejected: vec!["virus.exe".into(), "vacio.png".into()] });
+        assert_eq!(copied, [media.list().unwrap()[0].id]);
         assert_eq!(media.list().unwrap().len(), 1);
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
 
         let id = media.list().unwrap()[0].id;
-        media.remove(id).unwrap();
+        media.remove(id, || {}).unwrap();
         assert!(media.list().unwrap().is_empty());
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
     }
@@ -259,7 +271,7 @@ mod tests {
         assert_eq!(made.load(Ordering::SeqCst), 1);
         let item = &first[0];
         assert!(item.thumb.as_ref().unwrap().ends_with(".thumb.jpg"));
-        media.remove(item.id).unwrap();
+        media.remove(item.id, || {}).unwrap();
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
     }
 

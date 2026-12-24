@@ -12,9 +12,6 @@ function ftsQuery(text: string) {
 }
 
 export class BibleService {
-  // Solo se conserva la versión consultada más recientemente; las biblias importadas pueden ser muchas.
-  private bookCache: { code: string; books: BibleBook[] } | undefined;
-
   constructor(private db: Db) {}
 
   list(): BibleInfo[] {
@@ -25,8 +22,7 @@ export class BibleService {
   }
 
   books(code: string): BibleBook[] {
-    if (this.bookCache?.code === code) return this.bookCache.books;
-    const books = this.db
+    return this.db
       .prepare(
         `SELECT bk.book_no AS book, bk.name,
                 (SELECT MAX((v.vid / 1000) % 1000) FROM verses v
@@ -35,8 +31,6 @@ export class BibleService {
          WHERE b.code = ? ORDER BY bk.book_no`,
       )
       .all(code) as BibleBook[];
-    this.bookCache = { code, books };
-    return books;
   }
 
   chapter(code: string, book: number, chapter: number) {
@@ -111,7 +105,13 @@ export class BibleService {
   }
 
   private withLabels(code: string, rows: { vid: number; text: string }[]): BibleVerse[] {
-    const names = new Map(this.books(code).map(({ book, name }) => [book, name]));
+    // Solo los nombres, y siempre de la base: una versión se puede borrar y volver a importar.
+    const books = this.db
+      .prepare(
+        `SELECT bk.book_no AS book, bk.name FROM bible_books bk JOIN bibles b ON b.id = bk.bible_id WHERE b.code = ?`,
+      )
+      .all(code) as { book: number; name: string }[];
+    const names = new Map(books.map(({ book, name }) => [book, name]));
     return rows.map(({ vid, text }) => {
       const { book, chapter, verse } = parseVid(vid);
       return { vid, text, label: `${names.get(book)} ${chapter}:${verse}` };

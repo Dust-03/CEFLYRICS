@@ -5,7 +5,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::{Value, json};
 
-use super::{Console, Tab};
+use super::{Console, REMOVE_FAILED, Tab};
 use crate::bridge::call;
 use crate::common::{Screen, Thumb, showing};
 
@@ -110,7 +110,7 @@ pub fn StylesPanel() -> impl IntoView {
                     go_home();
                     console.load_library();
                 }
-                Err(message) => error.set(message),
+                Err(_) => error.set(REMOVE_FAILED.into()),
             }
         });
     };

@@ -46,5 +46,8 @@ execFileSync('cmd.exe', ['/c', GRADLE.replaceAll('/', '\\'), 'assembleRelease', 
   env: { ...process.env, JAVA_HOME, ANDROID_HOME, GRADLE_USER_HOME: join(TOOLS, 'Gradle/home') },
 });
 
-copyFileSync('android/app/build/outputs/apk/release/app-release.apk', 'resources/ceflyrics-control.apk');
-console.log('APK listo en resources/ceflyrics-control.apk');
+// resources/ va dentro del instalador; descargas/ es la copia que enlaza el README.
+for (const folder of ['resources', 'descargas']) {
+  copyFileSync('android/app/build/outputs/apk/release/app-release.apk', `${folder}/ceflyrics-control.apk`);
+}
+console.log('APK listo en resources/ y descargas/');

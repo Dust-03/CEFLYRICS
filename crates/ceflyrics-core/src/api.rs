@@ -86,7 +86,7 @@ pub struct Song {
     pub slides: Vec<SongSlide>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongInput {
     #[serde(default)]
     pub id: Option<i64>,
@@ -167,7 +167,7 @@ pub struct Shortcut {
     pub media: Option<MediaItem>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DataCounts {
     pub songs: i64,
     pub media: i64,
@@ -175,6 +175,9 @@ pub struct DataCounts {
     pub timers: i64,
     pub shortcuts: i64,
     pub bibles: i64,
+    // Solo al exportar: fotos y videos que no están en la carpeta y quedaron fuera de la copia.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

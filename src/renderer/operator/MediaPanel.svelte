@@ -56,7 +56,8 @@
     onChange();
     const parts = [];
     if (added) parts.push(added === 1 ? 'Se agregó 1 archivo' : `Se agregaron ${added} archivos`);
-    if (rejected.length) parts.push(`Formato no compatible: ${rejected.join(', ')}`);
+    if (rejected.length)
+      parts.push(`No se pudieron agregar (formato no compatible o archivo vacío): ${rejected.join(', ')}`);
     message = parts.join('. ');
   }
 
@@ -74,9 +75,14 @@
 
   async function remove() {
     if (!selected) return;
-    await api.remove(selected.id);
-    selected = null;
     confirmDelete = false;
+    try {
+      await api.remove(selected.id);
+      selected = null;
+      message = '';
+    } catch {
+      message = 'No se pudo borrar. Probá de nuevo en un momento.';
+    }
     await refresh();
     onChange();
   }
@@ -90,7 +96,15 @@
         <button class:active={filter === item.id} onclick={() => (filter = item.id)}>{item.label}</button>
       {/each}
     </div>
-    <label><input id="medio-repetir" type="checkbox" bind:checked={loop} /> Repetir videos</label>
+    <label>
+      <input
+        id="medio-repetir"
+        type="checkbox"
+        bind:checked={loop}
+        onchange={() => selected?.kind === 'video' && onPreview(toItem(selected))}
+      />
+      Repetir videos
+    </label>
     {#if selected}
       {@const ref = `media:${selected.id}`}
       <button id="medio-atajo" class:primary={saved.has(ref)} onclick={() => onToggleShortcut(ref)}>

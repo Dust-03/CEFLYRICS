@@ -11,6 +11,10 @@ use crate::util::{is_safe_integer, js_number, js_slice};
 
 pub const DEFAULT_LAN_PORT: u16 = 8787;
 pub const MAX_MEDIA_FILES: i64 = 100;
+// Hasta cuántas canciones devuelve la lista; las dos pantallas lo avisan.
+pub const MAX_SONG_RESULTS: usize = 300;
+// Lo que espera la PC a que alguien conteste un pedido del celular, que a su vez espera un poco más.
+pub const ASK_MS: u32 = 60_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanAddress {

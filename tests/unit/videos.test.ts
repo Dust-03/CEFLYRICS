@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -87,6 +88,24 @@ test('al agregar un video lo convierte en segundo plano y la dirección vieja si
   expect(converter.calls).toHaveLength(1);
 });
 
+test('agregar un archivo no vuelve a revisar los videos de antes', async () => {
+  const checked: string[] = [];
+  const media = new MediaService(db, join(dir, 'media'), undefined, {
+    needsConversion: async (_file, ext) => {
+      checked.push(ext);
+      return false;
+    },
+    convert: async () => {},
+  });
+  writeFileSync(join(dir, 'video.mp4'), 'video');
+  writeFileSync(join(dir, 'foto.png'), 'foto');
+
+  await media.add([join(dir, 'video.mp4')]);
+  await media.add([join(dir, 'foto.png')]);
+  await media.convertVideos([]);
+  expect(checked).toEqual(['mp4']);
+});
+
 test('volver a agregar un video convertido no deja una copia suelta, y repone el archivo si falta', async () => {
   const folder = join(dir, 'media');
   const { converter, finish } = fakeConverter();
@@ -115,20 +134,63 @@ test('volver a agregar un video convertido no deja una copia suelta, y repone el
   expect((await media.list())[0].url).toMatch(/.m4v$/);
 });
 
-test('si borran el video mientras se convierte no queda nada en la carpeta', async () => {
+test('si borran el video mientras se convierte, espera a que se corte y no queda nada en la carpeta', async () => {
   const folder = join(dir, 'media');
-  const { converter, finish } = fakeConverter();
-  const media = new MediaService(db, folder, undefined, converter);
+  let released = false;
+  const media = new MediaService(db, folder, undefined, {
+    needsConversion: async () => true,
+    // Como ffmpeg: después de la orden de cortar tarda un momento en soltar los archivos.
+    convert: (_file, output, signal) => {
+      writeFileSync(output, 'a medias');
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () =>
+          setTimeout(() => {
+            released = true;
+            reject(new Error('cortado'));
+          }, 20),
+        );
+      });
+    },
+  });
   const video = join(dir, 'celular.mov');
   writeFileSync(video, 'hevc 4k');
 
   await media.add([video]);
   await new Promise((resolve) => setTimeout(resolve, 20));
   await media.remove((await media.list())[0].id);
-  finish();
-  await media.convertVideos();
+  expect(released).toBe(true);
   expect(await media.list()).toEqual([]);
   expect(readdirSync(folder)).toEqual([]);
+});
+
+test('si borran el video mientras se lo revisa, no llega a convertirse', async () => {
+  const folder = join(dir, 'media');
+  let answer: (needs: boolean) => void = () => {};
+  let conversions = 0;
+  const media = new MediaService(db, folder, undefined, {
+    needsConversion: () => new Promise((resolve) => (answer = resolve)),
+    convert: async () => void conversions++,
+  });
+  const video = join(dir, 'celular.mov');
+  writeFileSync(video, 'hevc 4k');
+
+  await media.add([video]);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const removing = media.remove((await media.list())[0].id);
+  answer(true);
+  await removing;
+  expect(conversions).toBe(0);
+  expect(readdirSync(folder)).toEqual([]);
+});
+
+test('al arrancar borra lo que dejó una conversión cortada', async () => {
+  const folder = join(dir, 'media');
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'abc.convirtiendo.mp4'), 'a medias');
+  writeFileSync(join(folder, 'abc.mp4'), 'video');
+
+  await new MediaService(db, folder).removeLeftovers();
+  expect(readdirSync(folder)).toEqual(['abc.mp4']);
 });
 
 test.skipIf(!existsSync(FFMPEG))(
@@ -162,6 +224,64 @@ test.skipIf(!existsSync(FFMPEG))(
     const after = await probeVideo(FFMPEG, output);
     expect(after).toMatchObject({ codec: 'h264', pixelFormat: 'yuv420p', width: 1080, height: 1216, fps: 30 });
     expect(isTvReady(after!, 'mp4')).toBe(true);
+  },
+  60_000,
+);
+
+test.skipIf(!existsSync(FFMPEG))(
+  'convierte un video de tamaño impar',
+  async () => {
+    // En MKV con FFV1: H.264 no deja ni crear uno impar.
+    const input = join(dir, 'impar.mkv');
+    execFileSync(FFMPEG, [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=640x359:rate=30:duration=1',
+      '-c:v',
+      'ffv1',
+      '-pix_fmt',
+      'yuv420p',
+      input,
+    ]);
+    expect(await probeVideo(FFMPEG, input)).toMatchObject({ width: 640, height: 359 });
+
+    const output = join(dir, 'tele.mp4');
+    await convertForTv(FFMPEG, input, output);
+    expect(await probeVideo(FFMPEG, output)).toMatchObject({ codec: 'h264', height: 358 });
+  },
+  60_000,
+);
+
+test.skipIf(!existsSync(FFMPEG))(
+  'al cortar una conversión, ffmpeg ya soltó los archivos',
+  async () => {
+    const input = join(dir, 'largo.mkv');
+    execFileSync(FFMPEG, [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=1280x720:rate=30:duration=20',
+      '-c:v',
+      'ffv1',
+      input,
+    ]);
+    const abort = new AbortController();
+    const output = join(dir, 'tele.mp4');
+    const running = convertForTv(FFMPEG, input, output, abort.signal);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(existsSync(output)).toBe(true);
+    abort.abort();
+    await expect(running).rejects.toThrow();
+    // Windows no deja borrar un archivo que otro programa todavía tiene abierto.
+    await unlink(output);
+    await unlink(input);
   },
   60_000,
 );

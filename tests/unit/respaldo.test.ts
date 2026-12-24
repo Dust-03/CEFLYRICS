@@ -56,6 +56,18 @@ async function fillOrigin() {
   origin.db.prepare(`INSERT INTO settings (key, value_json) VALUES ('lan.pin', '"123456"')`).run();
 }
 
+test('una copia a la que le falta un archivo lo avisa, y no borra el que la otra PC sí tiene', async () => {
+  await fillOrigin();
+  const { sha256, ext } = origin.db.prepare('SELECT sha256, ext FROM media').get() as { sha256: string; ext: string };
+  rmSync(join(origin.folder, `${sha256}.${ext}`));
+  await target.media.add([join(dir, 'foto.png')]);
+
+  const file = join(dir, 'copia.ceflyrics');
+  expect(await origin.backup.export(file)).toMatchObject({ media: 1, missing: ['foto.png'] });
+  await target.backup.import(file);
+  expect(readFileSync(join(target.folder, `${sha256}.${ext}`), 'utf8')).toBe('imagen de prueba');
+});
+
 test('pasa todo a otra PC, y las canciones se pueden buscar', async () => {
   await fillOrigin();
   const file = join(dir, 'copia.ceflyrics');

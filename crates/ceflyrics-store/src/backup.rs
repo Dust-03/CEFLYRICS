@@ -97,6 +97,7 @@ fn counts_from_header(header: &BackupHeader) -> DataCounts {
         timers: len("timers"),
         shortcuts: len("shortcuts"),
         bibles: header.bibles.len() as i64,
+        missing: Vec::new(),
     }
 }
 
@@ -362,6 +363,7 @@ impl<'a> BackupService<'a> {
         }
 
         let mut files: Vec<Value> = Vec::new();
+        let mut missing = Vec::new();
         if let Some(media_rows) = tables.get("media") {
             for row in media_rows {
                 let Some(sha256) = row.get("sha256").and_then(Value::as_str) else {
@@ -379,6 +381,9 @@ impl<'a> BackupService<'a> {
                             file["sha256"] = json!(hash_file(&path)?);
                         }
                         files.push(file);
+                    } else if !name.ends_with(".thumb.jpg") {
+                        // La miniatura se vuelve a armar sola; el original no.
+                        missing.push(js_string(row.get("original_name")));
                     }
                 }
             }
@@ -419,6 +424,7 @@ impl<'a> BackupService<'a> {
             timers: tables.get("timers").map(|rows| rows.len() as i64).unwrap_or(0),
             shortcuts: tables.get("shortcuts").map(|rows| rows.len() as i64).unwrap_or(0),
             bibles: bibles.len() as i64,
+            missing,
         })
     }
 
@@ -518,7 +524,7 @@ impl<'a> BackupService<'a> {
         }
 
         self.replace_data(&header)?;
-        self.remove_unused_files(&header.files)?;
+        self.remove_unused_files(&header)?;
         Ok(counts_from_header(&header))
     }
 
@@ -554,8 +560,14 @@ impl<'a> BackupService<'a> {
         })
     }
 
-    fn remove_unused_files(&self, files: &[DataFile]) -> Result<()> {
-        let kept: HashSet<&str> = files.iter().map(|file| file.name.as_str()).collect();
+    fn remove_unused_files(&self, header: &BackupHeader) -> Result<()> {
+        let mut kept: HashSet<String> = header.files.iter().map(|file| file.name.clone()).collect();
+        // Un medio que faltaba en la otra PC no se borra de esta, si acá está.
+        for row in &header.tables["media"] {
+            let sha256 = js_string(row.get("sha256"));
+            kept.insert(format!("{sha256}.{}", js_string(row.get("ext"))));
+            kept.insert(format!("{sha256}.thumb.jpg"));
+        }
         for entry in fs::read_dir(&self.media_folder)? {
             let entry = entry?;
             let name = entry.file_name();
@@ -636,7 +648,10 @@ mod tests {
         let origin_backup = BackupService::new(&origin.db, &origin.folder);
         let file = dir.path().join("copia.ceflyrics");
         let exported = origin_backup.export(&file).unwrap();
-        assert_eq!(exported, DataCounts { songs: 1, media: 1, themes: 1, timers: 1, shortcuts: 1, bibles: 0 });
+        assert_eq!(
+            exported,
+            DataCounts { songs: 1, media: 1, themes: 1, timers: 1, shortcuts: 1, bibles: 0, missing: vec![] }
+        );
         let target_songs = SongService::new(&target.db);
         target_songs
             .save(&SongInput { id: None, title: "Se reemplaza".into(), author: "".into(), text: "Vieja".into() })
@@ -679,6 +694,26 @@ mod tests {
         assert_eq!(imported.media, 1);
         assert_eq!(imported.bibles, 0);
         assert_eq!(SongService::new(&target.db).list("segunda").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn una_copia_a_la_que_le_falta_un_archivo_lo_avisa_y_no_borra_el_que_la_otra_pc_si_tiene() {
+        let dir = tempdir().unwrap();
+        let origin = new_pc(dir.path(), "origen");
+        let target = new_pc(dir.path(), "destino");
+        let origin_backup = BackupService::new(&origin.db, &origin.folder);
+        let target_backup = BackupService::new(&target.db, &target.folder);
+        let file = dir.path().join("copia.ceflyrics");
+        origin_backup.export(&file).unwrap();
+        target_backup.import(&file).unwrap();
+        let count = || fs::read_dir(&target.folder).unwrap().count();
+        let before = count();
+        fs::remove_dir_all(&origin.folder).unwrap();
+        fs::create_dir(&origin.folder).unwrap();
+        assert_eq!(origin_backup.export(&file).unwrap().missing, ["foto.png"]);
+        target_backup.import(&file).unwrap();
+        assert_eq!(count(), before);
+        assert!(before >= 2);
     }
 
     #[test]

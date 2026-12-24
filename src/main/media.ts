@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { access, copyFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { MediaAddResult, MediaItem } from '@shared/api';
@@ -72,6 +72,8 @@ export class MediaService {
   ) {}
 
   private converting: { id: number; abort: AbortController } | null = null;
+  // El video que se está revisando o convirtiendo: hasta que termine, ffmpeg lo tiene abierto.
+  private current: { id: number; done: Promise<void> } | null = null;
   private queue = Promise.resolve();
 
   async list(): Promise<MediaItem[]> {
@@ -110,10 +112,13 @@ export class MediaService {
   async add(files: string[]): Promise<MediaAddResult> {
     await mkdir(this.folder, { recursive: true });
     const result: MediaAddResult = { added: 0, rejected: [] };
+    const copied: number[] = [];
     for (const file of files) {
       const ext = extname(file).slice(1).toLowerCase();
       const kind = KINDS[ext];
-      if (!kind) {
+      // Un archivo vacío no se puede mostrar ni transmitir.
+      const size = kind ? (await stat(file)).size : 0;
+      if (!size) {
         result.rejected.push(basename(file));
         continue;
       }
@@ -123,29 +128,51 @@ export class MediaService {
       // Si ya está, quizás convertido y con otra extensión, copiarlo dejaría un archivo suelto.
       if (known && existsSync(join(this.folder, `${sha256}.${known.ext}`))) continue;
       await copyFile(file, join(this.folder, `${sha256}.${ext}`));
-      const { size } = await stat(file);
       // Si estaba anotado pero se perdió su archivo, pasa a apuntar al que se acaba de copiar.
-      this.db
+      const id = this.db
         .prepare(
           `INSERT INTO media (sha256, kind, ext, original_name, size) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (sha256) DO UPDATE SET ext = excluded.ext, size = excluded.size`,
+           ON CONFLICT (sha256) DO UPDATE SET ext = excluded.ext, size = excluded.size
+           RETURNING id`,
         )
-        .run(sha256, kind, ext, basename(file), size);
+        .pluck()
+        .get(sha256, kind, ext, basename(file), size) as number;
+      copied.push(id);
       if (!known) result.added += 1;
     }
-    this.convertVideos();
+    this.convertVideos(copied);
     return result;
   }
 
   // De a un video por vez y en segundo plano: la consola sigue usable mientras tanto.
-  convertVideos() {
+  // Sin lista revisa todos: al arrancar y después de importar una copia de datos.
+  convertVideos(ids?: number[]) {
     if (!this.converter) return this.queue;
-    const rows = this.db.prepare("SELECT id FROM media WHERE kind = 'video' ORDER BY id").all() as { id: number }[];
-    for (const { id } of rows) {
+    const all = this.db.prepare("SELECT id FROM media WHERE kind = 'video' ORDER BY id").pluck();
+    for (const id of ids ?? (all.all() as number[])) {
       this.queue = this.queue
-        .then(() => this.convert(id))
+        .then(() => {
+          const done = this.convert(id);
+          this.current = { id, done };
+          return done;
+        })
         .catch((error) => console.error('No se pudo convertir el video', id, error));
     }
+    return this.queue;
+  }
+
+  // Restos de una conversión que se cortó al cerrar el programa.
+  // Solo al arrancar: va primero en la cola, antes de que se escriba ninguno nuevo.
+  removeLeftovers() {
+    this.queue = this.queue
+      .then(async () => {
+        const names = await readdir(this.folder);
+        for (const name of names.filter((n) => n.includes('.convirtiendo.'))) {
+          await rm(join(this.folder, name), { force: true });
+        }
+      })
+      // Sin carpeta todavía no hay nada que limpiar.
+      .catch(() => {});
     return this.queue;
   }
 
@@ -158,7 +185,8 @@ export class MediaService {
     const row = find();
     if (!row || row.kind !== 'video' || !this.converter) return;
     const file = join(this.folder, `${row.sha256}.${row.ext}`);
-    if (!(await this.converter.needsConversion(file, row.ext))) return;
+    // El segundo control es por si lo borraron mientras se lo revisaba.
+    if (!(await this.converter.needsConversion(file, row.ext)) || !find()) return;
     // Con otro nombre que el original: si el video está al aire, sigue leyendo el archivo de siempre.
     const ext = row.ext === 'mp4' ? 'm4v' : 'mp4';
     const target = join(this.folder, `${row.sha256}.${ext}`);
@@ -186,6 +214,8 @@ export class MediaService {
     if (!row) return;
     if (this.converting?.id === id) this.stop();
     this.db.prepare('DELETE FROM media WHERE id = ?').run(id);
+    // Windows no deja borrar lo que ffmpeg todavía está leyendo.
+    if (this.current?.id === id) await this.current.done.catch(() => {});
     await rm(join(this.folder, `${row.sha256}.${row.ext}`), { force: true });
     await rm(join(this.folder, `${row.sha256}.thumb.jpg`), { force: true });
   }
@@ -214,6 +244,8 @@ export class MediaService {
         return new Response(null, { status: 404 });
       }
     }
+    // Una copia vieja puede tener un archivo vacío: no hay rango que leer.
+    if (!size) return new Response(null, { status: 404 });
     const headers = new Headers({
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       'Accept-Ranges': 'bytes',

@@ -70,7 +70,7 @@ pub struct Console {
     pub shortcuts: RwSignal<Vec<Shortcut>>,
     saved: Memo<HashSet<String>>,
     pub open_song: RwSignal<Option<i64>>,
-    /// Sube al importar: Biblia y Canciones vuelven a pedir sus listas.
+    /// Sube al importar: Biblia y Canciones vuelven a pedir sus listas, sin tocar lo que está abierto.
     pub library_rev: RwSignal<u32>,
 }
 
@@ -250,6 +250,8 @@ pub fn type_name(kind: &str) -> &'static str {
         _ => "Foto",
     }
 }
+
+pub const REMOVE_FAILED: &str = "No se pudo borrar. Probá de nuevo en un momento.";
 
 pub const TYPE_FILTERS: [(&str, &str); 4] =
     [("song", "Canciones"), ("verse", "Versículos"), ("image", "Fotos"), ("video", "Videos")];

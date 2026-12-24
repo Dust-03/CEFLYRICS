@@ -1,9 +1,12 @@
+import { ASK_MS } from '@shared/lan';
 import type { Action, OnAirState } from '@shared/state';
 
 const TOKEN_KEY = 'cef-control-token';
 const RECONNECT_MS = 1500;
 const PING_MS = 5000;
 const SILENT_MS = 12_000;
+// Lo que se espera una respuesta. Un pedido de permiso tarda lo que tarde alguien en contestarlo en la PC.
+const CALL_MS = 15_000;
 
 type Pending = { resolve: (value: never) => void; reject: (reason: Error) => void };
 type Listeners = {
@@ -13,6 +16,8 @@ type Listeners = {
   onTimers: () => void;
   onMedia: () => void;
   onThemes: () => void;
+  onSongs: () => void;
+  onKeys: () => void;
   // Lo desvincularon desde la PC.
   onRejected: () => void;
 };
@@ -53,7 +58,7 @@ export async function pair(pin: string, name: string): Promise<'ok' | 'pin' | 'l
 }
 
 export function connect(token: string, listeners: Listeners) {
-  const { onState, onOnline, onShortcuts, onTimers, onMedia, onThemes, onRejected } = listeners;
+  const { onState, onOnline, onShortcuts, onTimers, onMedia, onThemes, onSongs, onKeys, onRejected } = listeners;
   let socket: WebSocket | null = null;
   let heardAt = 0;
   let nextId = 1;
@@ -104,6 +109,10 @@ export function connect(token: string, listeners: Listeners) {
         onMedia();
       } else if (message.t === 'themes') {
         onThemes();
+      } else if (message.t === 'songs') {
+        onSongs();
+      } else if (message.t === 'keys') {
+        onKeys();
       } else if (message.t === 'pong') {
         onPong(message.c, message.s);
       } else if (message.id !== undefined) {
@@ -139,7 +148,23 @@ export function connect(token: string, listeners: Listeners) {
           return;
         }
         const id = nextId++;
-        pending.set(id, { resolve: resolve as (value: never) => void, reject });
+        const timer = setTimeout(
+          () => {
+            pending.delete(id);
+            reject(new Error('La PC no respondió'));
+          },
+          method === 'data.request' ? ASK_MS + 10_000 : CALL_MS,
+        );
+        pending.set(id, {
+          resolve: (value: never) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          reject: (reason) => {
+            clearTimeout(timer);
+            reject(reason);
+          },
+        });
         socket.send(JSON.stringify({ id, m: method, a: args }));
       });
     },

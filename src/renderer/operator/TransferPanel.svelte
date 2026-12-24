@@ -31,8 +31,12 @@
     busy = true;
     message = '';
     rejected = [];
-    const result = await action();
-    busy = false;
+    let result: Awaited<ReturnType<typeof action>>;
+    try {
+      result = await action();
+    } finally {
+      busy = false;
+    }
     if (typeof result === 'object' && result !== null && 'error' in result) message = result.error;
     else if (typeof result !== 'object' || result === null || !('canceled' in result)) done(result as T);
   }
@@ -46,7 +50,11 @@
   const importSongs = () => run<ImportResult>(api.data.importSongs, (result) => showImport(result, 'canciones'));
 
   const exportSongs = () =>
-    run<{ count: number }>(api.data.exportSongs, ({ count }) => (message = `Se guardaron ${count} canciones.`));
+    run<{ count: number }>(
+      api.data.exportSongs,
+      ({ count }) =>
+        (message = `Se guardaron ${count} canciones. El TXT lleva título y letra; el autor no, y va en "Exportar todo".`),
+    );
 
   function importBible() {
     const input = { name: bibleName, code: bibleCode };
@@ -64,17 +72,25 @@
   }
 
   async function removeBible(code: string) {
-    await api.data.removeBible(code);
+    message = '';
+    rejected = [];
+    try {
+      await api.data.removeBible(code);
+    } catch {
+      message = 'No se pudo borrar. Probá de nuevo en un momento.';
+    }
     confirmRemove = '';
     await loadBibles();
     onChange();
   }
 
   const exportAll = () =>
-    run<Extract<DataResult, { counts: DataCounts }>>(
-      api.data.export,
-      ({ counts }) => (message = `Se guardaron ${summary(counts)}.`),
-    );
+    run<Extract<DataResult, { counts: DataCounts }>>(api.data.export, ({ counts }) => {
+      message = `Se guardaron ${summary(counts)}.`;
+      if (!counts.missing) return;
+      message += ' Atención: la copia quedó incompleta, porque estos archivos faltan en esta PC.';
+      rejected = counts.missing.map((name) => ({ name, reason: 'no entró en la copia' }));
+    });
 
   function importAll() {
     confirmImport = false;
@@ -89,7 +105,7 @@
       <p>{message}</p>
       {#if rejected.length}
         <ul id="datos-rechazados">
-          {#each rejected as item (item.name)}
+          {#each rejected as item, index (index)}
             <li><b>{item.name}:</b> {item.reason}</li>
           {/each}
         </ul>

@@ -19,9 +19,10 @@ fn take_files(input: &HtmlInputElement) -> Vec<web_sys::File> {
     files.unwrap_or_default()
 }
 
-async fn ask_ticket(connection: Connection, args: Value) -> Option<String> {
-    let answer = connection.call::<Value>("data.request", args).await?;
-    answer["ticket"].as_str().map(String::from)
+async fn ask_ticket(connection: Connection, args: Value) -> Result<String, &'static str> {
+    let answer = connection.call::<Value>("data.request", args).await;
+    let answer = answer.ok_or("La PC no respondió. Probá de nuevo.")?;
+    answer["ticket"].as_str().map(String::from).ok_or("La PC no dio permiso.")
 }
 
 // Desde el celular se suben solo fotos y videos; la PC da permiso y los vuelve a revisar.
@@ -40,9 +41,9 @@ pub fn upload_files(phone: Phone, input: &HtmlInputElement) {
     note.set("Esperando permiso en la PC…".into());
     spawn_local(async move {
         let detail = json!({ "images": files.len() - videos, "videos": videos, "bytes": bytes });
-        let Some(ticket) = ask_ticket(phone.connection, json!(["media", detail])).await else {
-            note.set("La PC no dio permiso.".into());
-            return;
+        let ticket = match ask_ticket(phone.connection, json!(["media", detail])).await {
+            Ok(ticket) => ticket,
+            Err(error) => return note.set(error.into()),
         };
         let (mut added, mut rejected) = (0, 0);
         for (index, file) in files.iter().enumerate() {
@@ -60,7 +61,9 @@ pub fn upload_files(phone: Phone, input: &HtmlInputElement) {
             _ => format!("Se agregaron {added} archivos."),
         };
         let second = if rejected > 0 {
-            format!("{rejected} no se pudieron agregar: solo fotos (JPG, PNG, WebP, GIF) y videos (MP4, MOV, WebM).")
+            format!(
+                "{rejected} no se pudieron agregar: solo fotos (JPG, PNG, WebP, GIF) y videos (MP4, MOV, WebM) que no estén vacíos."
+            )
         } else {
             String::new()
         };
@@ -101,10 +104,7 @@ pub fn Data() -> impl IntoView {
     let ask_pc = move |action: &'static str| async move {
         note.set(Some(("wait", "Esperando permiso en la PC…".into())));
         let ticket = ask_ticket(phone.connection, json!([action])).await;
-        if ticket.is_none() {
-            note.set(Some(("bad", "La PC no dio permiso.".into())));
-        }
-        ticket
+        ticket.map_err(|error| note.set(Some(("bad", error.into())))).ok()
     };
     let export_all = move |_| {
         busy.set(true);
