@@ -103,3 +103,71 @@ section.s-datos ul:where(.s-datos) button:where(.s-datos) {
   margin-top: 6px;
   color: var(--muted);
 }
+
+/* Lo que se encontró en los discos, para elegir. */
+.search.s-datos,
+details.s-datos {
+  display: grid;
+  gap: 8px;
+}
+
+.searching.s-datos {
+  color: var(--text);
+}
+
+.found.s-datos {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.found.s-datos input:where(.s-datos) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.found.s-datos span:where(.s-datos) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+}
+
+.found.s-datos small:where(.s-datos) {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.found.s-datos .path:where(.s-datos) {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+details.s-datos {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+summary.s-datos {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+ol.s-datos {
+  display: grid;
+  gap: 4px;
+  max-width: 70ch;
+  padding-left: 20px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+details.s-datos .actions:where(.s-datos) {
+  margin-top: 8px;
+}

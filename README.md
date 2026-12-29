@@ -7,17 +7,18 @@ Lo que cambió en cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Qué hace
 
-- **Biblia:** Reina-Valera 1909, KJV, WEB y BSB incluidas, con búsqueda por cita o palabra y selección por capítulo o versículo.
+- **Biblia:** Reina-Valera 1909, KJV, WEB y BSB incluidas, con búsqueda por cita o palabra y selección por capítulo o versículo. Con el corazón se elige la favorita, que es la que aparece al abrir.
 - **Actualizaciones:** comprueba versiones nuevas publicadas en GitHub y permite instalarlas desde la app.
 - **Canciones:** letras con diapositivas por verso y coro.
 - **Medios:** fotos y videos, con sonido en la salida. Se les puede cambiar el nombre.
-- **Atajos:** versículos, canciones y medios guardados con una estrella, a mano en la barra de título con vista previa.
+- **Atajos:** versículos, canciones y medios guardados con la estrella, el botón **A atajos** o la tecla G, a mano en la barra de título con vista previa.
 - **Temporizadores:** por duración o en cuenta atrás hasta una hora. El que está en marcha se ve en todos los menús, en la
   PC y en el celular, para sacarlo de la pantalla o detenerlo. Mandar algo al aire saca el que está a pantalla completa.
 - **Estilos:** fuentes, grosor, cursiva, interlineado, contorno, colores y fondos, por separado para Biblia y canciones, con modo claro y oscuro en la consola.
 - **Salida:** a pantalla completa en el segundo monitor, se adapta a cualquier resolución.
 - **Transmisión:** cualquier tele con navegador muestra lo que está al aire, en una dirección fija.
 - **Control desde el celular:** app de Android o navegador, con PIN y un nombre por cada celular.
+- **Buscar canciones en la PC:** encuentra las que ya están en los discos, y puede pedírselas a Holyrics si está abierto.
 - **Importar y exportar:** canciones en TXT, OpenLyrics y JSON de Holyrics, biblias en XML y USFM, y todo junto en un archivo
   para pasarlo a otra PC.
 
@@ -73,6 +74,11 @@ conectados y se puede desvincular cualquiera. El PIN sirve solo para vincular ce
 Todo queda en la PC: canciones, medios, estilos, temporizadores y atajos se guardan en una base local,
 y no se envía nada a internet. **Configuración → Importar y exportar** sirve para sumar canciones y
 biblias, y para pasar todo a otra PC en un solo archivo.
+
+**Buscar en esta PC**, en ese mismo lugar, mira los discos hasta cinco carpetas adentro, y no entra en las de Windows ni en
+las de los programas. Muestra lo que encontró y carga solo lo que elijas. Las canciones que están adentro de Holyrics no son
+archivos sueltos: para traerlas, Holyrics tiene que estar abierto en la misma PC con API Server prendido (en su
+configuración) y una clave con permiso para `GetSongs` y `GetSong`. La clave no se guarda.
 
 ## Instalación
 

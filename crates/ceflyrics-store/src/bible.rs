@@ -10,6 +10,9 @@ use rusqlite::{Connection, params};
 pub use ceflyrics_core::api::{BibleBook, BibleInfo, BibleSearchResult, BibleVerse};
 
 use crate::Result;
+use crate::settings::read_setting;
+
+pub const FAVORITE_KEY: &str = "bible.favorite";
 
 const MAX_TEXT_RESULTS: i64 = 200;
 
@@ -31,14 +34,20 @@ impl<'a> BibleService<'a> {
         Self { db }
     }
 
+    /// La favorita va primera: con esa abren la consola y los celulares.
     pub fn list(&self) -> Result<Vec<BibleInfo>> {
+        let favorite = read_setting::<String>(self.db, FAVORITE_KEY).unwrap_or_default().unwrap_or_default();
         let mut statement =
             self.db.prepare("SELECT code, name, language, imported_by_user FROM bibles ORDER BY language DESC, id")?;
         let rows = statement.query_map([], |row| {
             let imported: i64 = row.get(3)?;
-            Ok(BibleInfo { code: row.get(0)?, name: row.get(1)?, language: row.get(2)?, imported: imported != 0 })
+            let code: String = row.get(0)?;
+            let favorite = code == favorite;
+            Ok(BibleInfo { code, name: row.get(1)?, language: row.get(2)?, imported: imported != 0, favorite })
         })?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        let mut bibles = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        bibles.sort_by_key(|bible| !bible.favorite);
+        Ok(bibles)
     }
 
     pub fn books(&self, code: &str) -> Result<Vec<BibleBook>> {
@@ -158,6 +167,7 @@ impl<'a> BibleService<'a> {
 mod tests {
     use super::*;
     use crate::database::open_in_memory;
+    use crate::settings::write_setting_owned;
     use ceflyrics_core::vid::make_vid;
 
     fn fixture() -> Connection {
@@ -189,7 +199,8 @@ mod tests {
                 code: "RV1909".into(),
                 name: "Reina-Valera 1909".into(),
                 language: "es".into(),
-                imported: false
+                imported: false,
+                favorite: false
             }]
         );
         let books = bible.books("RV1909").unwrap();
@@ -198,6 +209,24 @@ mod tests {
         assert_eq!(books[0].chapters, 3);
         assert_eq!(books[1].chapters, 8);
         assert!(bible.books("NOEXISTE").unwrap().is_empty());
+    }
+
+    #[test]
+    fn la_favorita_va_primera_y_si_falta_queda_el_orden_de_siempre() {
+        let db = fixture();
+        db.execute(
+            "INSERT INTO bibles (code, name, language, versification, license_kind) VALUES ('KJV', 'King James', 'en', 'kjv', 'public_domain')",
+            [],
+        )
+        .unwrap();
+        let bible = BibleService::new(&db);
+        let codes = || bible.list().unwrap().into_iter().map(|item| (item.code, item.favorite)).collect::<Vec<_>>();
+        let usual = [("RV1909".to_string(), false), ("KJV".to_string(), false)];
+        assert_eq!(codes(), usual);
+        write_setting_owned(&db, FAVORITE_KEY, &"KJV").unwrap();
+        assert_eq!(codes(), [("KJV".to_string(), true), ("RV1909".to_string(), false)]);
+        write_setting_owned(&db, FAVORITE_KEY, &"BORRADA").unwrap();
+        assert_eq!(codes(), usual);
     }
 
     #[test]

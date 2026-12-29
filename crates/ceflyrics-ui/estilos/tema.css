@@ -8,6 +8,7 @@
   --bg: #10151f;
   --surface: #222222;
   --surface-2: rgb(255 255 255 / 0.12);
+  --menu: #222222;
   --panel: rgb(0 0 0 / 0.31);
   --field: rgb(0 0 0 / 0.3);
   --line: rgb(255 255 255 / 0.22);
@@ -47,6 +48,7 @@
   --bg: #e9ecf1;
   --surface: #ffffff;
   --surface-2: rgb(0 0 0 / 0.07);
+  --menu: #ffffff;
   --panel: rgb(255 255 255 / 0.77);
   --field: #ffffff;
   --line: rgb(0 0 0 / 0.18);
@@ -73,10 +75,12 @@
 @supports (color: color-mix(in srgb, red, red)) {
   :root {
     --bg: color-mix(in srgb, var(--sala-color) 42%, #000);
+    --menu: color-mix(in srgb, var(--sala-color) 45%, #1c1c1c);
   }
 
   :root[data-theme='light'] {
     --bg: color-mix(in srgb, var(--sala-color) 20%, #fff);
+    --menu: color-mix(in srgb, var(--sala-color) 5%, #fff);
   }
 }
 
@@ -141,6 +145,131 @@ input[type='checkbox'] {
 option {
   color: var(--text);
   background: var(--surface);
+}
+
+/* Donde se puede, la lista también es de la consola. Si no, queda la del sistema. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    select:hover {
+      background: var(--button-hover);
+    }
+  }
+
+  select:open {
+    background: var(--button-hover);
+  }
+
+  select::picker-icon {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -4px 3px 0 0;
+    content: '';
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+    transition: rotate 0.15s var(--ease);
+  }
+
+  select:open::picker-icon {
+    margin-top: 4px;
+    rotate: 225deg;
+  }
+
+  ::picker(select) {
+    box-sizing: border-box;
+    min-width: max(anchor-size(width), 180px);
+    max-width: min(420px, 94vw);
+    max-height: min(440px, 70vh);
+    margin-block: 6px;
+    padding: 6px;
+    overflow-y: auto;
+    color: var(--text);
+    background: var(--menu);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    scrollbar-width: thin;
+    opacity: 0;
+    translate: 0 -6px;
+    transition:
+      opacity 0.14s var(--ease),
+      translate 0.14s var(--ease),
+      overlay 0.14s allow-discrete,
+      display 0.14s allow-discrete;
+  }
+
+  ::picker(select):popover-open {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    ::picker(select):popover-open {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+
+  option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 6px 12px 6px 10px;
+    font-size: 15px;
+    background: transparent;
+    border-radius: var(--radius);
+    outline: none;
+    cursor: pointer;
+  }
+
+  option:hover,
+  option:focus {
+    background: var(--button-hover);
+  }
+
+  option:checked {
+    font-weight: 700;
+  }
+
+  option::checkmark {
+    flex: none;
+    width: 6px;
+    height: 11px;
+    margin: -3px 5px 0 3px;
+    content: '';
+    border: solid currentColor;
+    border-width: 0 2.5px 2.5px 0;
+    rotate: 45deg;
+  }
+
+  /* Lo que se lee solo con la lista abierta: el nombre entero de la Biblia, o cuántos atajos hay. */
+  option[data-detalle]::after {
+    min-width: 0;
+    margin-left: auto;
+    padding-left: 14px;
+    overflow: hidden;
+    content: attr(data-detalle);
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 input:focus-visible,

@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.3.0
+
+- Los menús desplegables tienen el diseño del programa, en la PC y en el celular. En la PC muestran cuántos atajos hay de cada tipo y el nombre entero de cada Biblia.
+- Biblia favorita: con el corazón al lado de la versión, el programa y el celular abren siempre con esa.
+- Lo que está en la vista previa se guarda en atajos con un botón, entre las flechas, o con la tecla G. La barra de arriba pasa a mostrar lo recién guardado.
+- Buscar en esta PC (Configuración, Importar y exportar) encuentra las canciones que ya están en los discos: exportadas de Holyrics, OpenLyrics o TXT. Muestra cuántas son nuevas y se cargan solo las que elijas.
+- También puede traer todas las canciones de Holyrics, si está abierto en la misma PC con API Server prendido.
+- Al actualizar desde el programa ya no aparece el instalador: se cierra, se actualiza solo y vuelve a abrirse. Funciona desde esta versión para las que siguen.
+
 ## 2.2.0
 
 - El programa se reescribió por dentro en Rust: el instalador pasa de 159 MB a 42 MB. Canciones, medios, estilos, atajos y celulares vinculados siguen como estaban. Después de actualizar no se puede volver a la 2.1.8 con los mismos datos.

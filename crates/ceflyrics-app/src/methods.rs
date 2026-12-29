@@ -1,18 +1,20 @@
 //! Lo que le piden al programa sus pantallas y los celulares, por nombre ("songs.list").
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
-use ceflyrics_core::api::AppInfo;
+use ceflyrics_core::api::{AppInfo, SongSearch};
 use ceflyrics_core::keys::parse_key_buttons;
 use ceflyrics_core::lan::parse_port;
 use ceflyrics_core::media::MEDIA_EXTENSIONS;
 use ceflyrics_core::state::Action;
 use ceflyrics_core::timers::{ShownTimer, TimerLayout, TimerRun, create_timer_run, remaining_ms};
-use ceflyrics_store::bible::BibleService;
+use ceflyrics_store::bible::{BibleService, FAVORITE_KEY};
 use ceflyrics_store::bible_import::{BIBLE_EXTENSIONS, BibleImporter};
 use ceflyrics_store::settings::{read_setting_value, write_setting, write_setting_owned};
 use ceflyrics_store::shortcuts::ShortcutService;
-use ceflyrics_store::song_import::{SONG_EXTENSIONS, SongImporter};
+use ceflyrics_store::song_import::{SONG_EXTENSIONS, SongImporter, holyrics_entries};
+use ceflyrics_store::song_search::search_songs;
 use ceflyrics_store::songs::SongService;
 use ceflyrics_store::themes::ThemeService;
 use ceflyrics_store::timers::TimerService;
@@ -23,7 +25,7 @@ use serde_json::{Value, json};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::app::{App, KEY_BUTTONS_KEY, now_ms};
-use crate::windows;
+use crate::{song_sources, windows};
 
 type Answer = Result<Value, String>;
 
@@ -53,6 +55,8 @@ pub const PHONE_METHODS: &[&str] = &[
 ];
 
 const LAYOUT_KEY: &str = "console.layout";
+const SEARCH_TIME: Duration = Duration::from_secs(120);
+const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 
 fn ok(value: impl Serialize) -> Answer {
     serde_json::to_value(value).map_err(text)
@@ -101,6 +105,10 @@ impl App {
             }
 
             "bible.list" => ok(BibleService::new(&self.db()).list().map_err(text)?),
+            "bible.favorite-save" => {
+                ok(write_setting_owned(&self.db(), FAVORITE_KEY, &arg::<Option<String>>(args, 0)?.unwrap_or_default())
+                    .map_err(text)?)
+            }
             "bible.books" => ok(BibleService::new(&self.db()).books(&arg::<String>(args, 0)?).map_err(text)?),
             "bible.chapter" | "bible.chapter-verse-ids" => {
                 let (code, book, chapter) = (arg::<String>(args, 0)?, arg(args, 1)?, arg(args, 2)?);
@@ -245,6 +253,37 @@ impl App {
                     return canceled();
                 }
                 let result = SongImporter::new(&SongService::new(&self.open_db()?)).import(&files).map_err(text)?;
+                self.changed("songs");
+                ok(result)
+            }
+            "data.search-songs" => {
+                let roots = self.test_answer().unwrap_or_else(song_sources::places);
+                let db = self.open_db()?;
+                let songs = SongService::new(&db);
+                let mut told = Instant::now();
+                let tell = |folders| {
+                    if told.elapsed() > PROGRESS_EVERY {
+                        told = Instant::now();
+                        self.emit("songs-search", &folders);
+                    }
+                };
+                let (found, complete) =
+                    search_songs(&SongImporter::new(&songs), roots, Instant::now() + SEARCH_TIME, tell)
+                        .map_err(text)?;
+                ok(SongSearch { found, complete, holyrics: song_sources::has_holyrics() })
+            }
+            "data.import-found" => {
+                let files = arg::<Vec<PathBuf>>(args, 0)?;
+                let result = SongImporter::new(&SongService::new(&self.open_db()?)).import(&files).map_err(text)?;
+                self.changed("songs");
+                ok(result)
+            }
+            "data.import-holyrics" => {
+                let port = parse_port(args.first()).ok_or("El puerto es un número, como 8091.")?;
+                let songs = song_sources::holyrics_songs(port, arg::<String>(args, 1)?.trim())?;
+                let entries = holyrics_entries(&songs.iter().collect::<Vec<_>>());
+                let result =
+                    SongImporter::new(&SongService::new(&self.open_db()?)).import_entries(entries).map_err(text)?;
                 self.changed("songs");
                 ok(result)
             }

@@ -37,6 +37,25 @@ select.s-biblia {
   min-height: 0;
 }
 
+.favorite.s-biblia {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+}
+
+.favorite.on.s-biblia {
+  color: var(--text);
+}
+
+.favorite.on.s-biblia svg {
+  fill: currentColor;
+}
+
 [hidden].s-biblia {
   display: none !important;
 }
@@ -320,7 +339,7 @@ h3.s-biblia {
   display: grid;
   gap: 2px;
   width: 100%;
-  padding: 8px 34px 8px 12px;
+  padding: 8px 42px 8px 12px;
   font-size: 15.5px;
   line-height: 1.42;
   text-align: left;
@@ -338,10 +357,10 @@ h3.s-biblia {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 1;
   color: var(--muted);
   background: transparent;

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::film::{Film, follow_preview};
 use super::layout::{Layout, Part};
-use super::{Console, ItemKind, PreviewItem, Tab};
+use super::{Console, ItemKind, PreviewItem, SearchState, Tab, reference_of};
 use crate::bridge::{self, call, window_action};
 use crate::common::{Icon, Screen, paint_room, showing};
 use crate::operator::bible::{Bible, BiblePanel, VersionPicker};
@@ -101,6 +101,12 @@ pub fn App() -> impl IntoView {
     bridge::on("state", show_state);
     bridge::on("output", move |info: OutputInfo| output.set(Some(info)));
     bridge::on("keys", move |buttons: Vec<KeyButton>| key_buttons.set(buttons));
+    bridge::on("songs-search", move |folders: u32| {
+        // El último aviso puede llegar después del resultado.
+        if matches!(console.song_search.get_untracked(), SearchState::Running(_)) {
+            console.song_search.set(SearchState::Running(folders));
+        }
+    });
     bridge::on("shortcuts", move |_: Value| console.load_shortcuts());
     bridge::on("timers", move |_: Value| console.load_timers());
     bridge::on("media", move |_: Value| {
@@ -204,6 +210,7 @@ pub fn App() -> impl IntoView {
         if is_plain && !is_inside(&event, "input, select, textarea") {
             match event.key().as_str() {
                 "m" | "M" if !event.repeat() => return layout.update(|layout| layout.toggle_bare()),
+                "g" | "G" if !event.repeat() => return console.toggle_previewed(),
                 "/" => {
                     event.prevent_default();
                     layout.update(|layout| layout.top = true);
@@ -577,6 +584,10 @@ fn Side(
         Some(output) if output.open => "Salida en ventana",
         _ => "Salida cerrada",
     };
+    let reference = Memo::new(move |_| console.preview.with(|item| reference_of(item.as_ref()?)));
+    let is_saved =
+        Memo::new(move |_| reference.with(|reference| reference.as_ref().is_some_and(|it| console.is_saved(it))));
+    let save_label = move || if is_saved.get() { "Quitar de atajos (G)" } else { "Guardar en atajos (G)" };
     let step = move |forward: bool, id: &'static str, label: &'static str, icon: &'static str| {
         let can = Memo::new(move |_| console.next_index(forward).is_some());
         v! {
@@ -632,6 +643,18 @@ fn Side(
             </button>
             <div class="steps">
                 {step(false, "btn-anterior", "Anterior (←)", "previous")}
+                <button
+                    id="btn-guardar-atajo"
+                    class="step save"
+                    class:on=is_saved
+                    aria-pressed=move || is_saved.get().to_string()
+                    title=save_label
+                    disabled=move || reference.with(Option::is_none)
+                    on:click=move |_| console.toggle_previewed()
+                >
+                    <Icon name="star" />
+                    {move || if is_saved.get() { "En atajos" } else { "A atajos" }}
+                </button>
                 {step(true, "btn-siguiente", "Siguiente (→)", "next")}
             </div>
             <div class="modes">{buttons}</div>

@@ -40,6 +40,9 @@ pub struct BibleInfo {
     pub name: String,
     pub language: String,
     pub imported: bool,
+    /// Con la que abre el programa. Va primera en la lista.
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -184,6 +187,34 @@ pub struct DataCounts {
 pub struct RejectedImport {
     pub name: String,
     pub reason: String,
+}
+
+/// De qué son los archivos de canciones que se encontraron en el disco.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SongFileKind {
+    Holyrics,
+    OpenLyrics,
+    Text,
+}
+
+/// Archivos del mismo tipo en una carpeta. `new` y `repeated` son canciones, no archivos.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundSongs {
+    pub folder: String,
+    pub kind: SongFileKind,
+    pub files: Vec<String>,
+    pub new: i64,
+    pub repeated: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SongSearch {
+    pub found: Vec<FoundSongs>,
+    /// Falso si se acabó el tiempo antes de mirar todo.
+    pub complete: bool,
+    /// Parece que Holyrics está en esta PC.
+    pub holyrics: bool,
 }
 
 // repeated: las canciones que ya estaban, que se saltean sin cargarlas. Las biblias no lo usan.

@@ -52,7 +52,7 @@ impl Bible {
         Self {
             console,
             bibles: RwSignal::new(Vec::new()),
-            version: RwSignal::new("RV1909".into()),
+            version: RwSignal::new(String::new()),
             books: RwSignal::new(Vec::new()),
             query: RwSignal::new(String::new()),
             songs_found: RwSignal::new(Vec::new()),
@@ -404,7 +404,7 @@ pub fn BiblePanel() -> impl IntoView {
     let bible = expect_context::<Bible>();
     let Bible { bibles, version, books, query, book, chapter, chapter_ids, picking, verses, selected, .. } = bible;
 
-    // Al importar o borrar una Biblia puede faltar la que se estaba usando.
+    // Se abre con la primera, que es la favorita. Al borrar una Biblia puede faltar la que se estaba usando.
     Effect::new(move |_| {
         console.library_rev.track();
         spawn_local(async move {
@@ -419,6 +419,9 @@ pub fn BiblePanel() -> impl IntoView {
     Effect::new(move |_| {
         console.library_rev.track();
         let code = version.get();
+        if code.is_empty() {
+            return;
+        }
         spawn_local(async move {
             bridge::load(books, "bible.books", json!([code])).await;
             bible.refresh().await;
@@ -702,15 +705,48 @@ pub fn SearchBox() -> impl IntoView {
 #[component]
 pub fn VersionPicker() -> impl IntoView {
     let Bible { bibles, version, .. } = expect_context::<Bible>();
+    let is_favorite = Memo::new(move |_| {
+        bibles.with(|list| list.iter().any(|bible| bible.favorite && version.with(|code| *code == bible.code)))
+    });
+    let label = move || {
+        if is_favorite.get() {
+            "Es tu Biblia favorita: el programa abre con esta"
+        } else {
+            "Abrir siempre con esta Biblia"
+        }
+    };
+    let toggle = move |_| {
+        let favorite = (!is_favorite.get_untracked()).then(|| version.get_untracked());
+        spawn_local(async move {
+            if call::<()>("bible.favorite-save", json!([favorite])).await.is_ok() {
+                bridge::load(bibles, "bible.list", json!([])).await;
+            }
+        });
+    };
     v! {
         <select id="biblia-version" aria-label="Versión de la Biblia" on:change:target=move |event| version.set(event.target().value())>
             {move || {
                 bibles.get().into_iter().map(|bible| {
                     let code = bible.code.clone();
-                    v! { <option value=bible.code.clone() prop:selected=move || version.get() == code>{bible.code.clone()}</option> }
+                    v! {
+                        <option value=bible.code.clone() data-detalle=bible.name prop:selected=move || version.get() == code>
+                            {bible.code.clone()}
+                        </option>
+                    }
                 }).collect_view()
             }}
         </select>
+        <button
+            id="biblia-favorita"
+            class="favorite"
+            class:on=is_favorite
+            aria-pressed=move || is_favorite.get().to_string()
+            aria-label=label
+            title=label
+            on:click=toggle
+        >
+            <Icon name="heart" />
+        </button>
     }
 }
 

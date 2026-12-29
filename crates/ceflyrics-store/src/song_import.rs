@@ -22,7 +22,7 @@ pub const SONG_EXTENSIONS: [&str; 3] = ["txt", "xml", "json"];
 
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 // Un JSON de Holyrics trae todas las canciones juntas, así que puede pesar bastante más.
-const MAX_JSON: u64 = 50 * 1024 * 1024;
+pub(crate) const MAX_JSON: u64 = 50 * 1024 * 1024;
 
 // Los TXT hechos en Windows suelen venir en la codificación vieja: los acentos saldrían rotos.
 pub fn decode_text(data: &[u8]) -> String {
@@ -201,8 +201,10 @@ fn holyrics_song(item: &Value) -> std::result::Result<SongDraft, String> {
         Some(Value::Object(map)) => Some(map),
         _ => None,
     };
+    // El archivo exportado las trae en "lyrics.paragraphs"; Holyrics abierto las contesta en "slides".
     let paragraphs: &[Value] = lyrics
         .and_then(|lyrics| lyrics.get("paragraphs"))
+        .or_else(|| song.get("slides"))
         .and_then(Value::as_array)
         .map(|paragraphs| paragraphs.as_slice())
         .unwrap_or(&[]);
@@ -210,7 +212,7 @@ fn holyrics_song(item: &Value) -> std::result::Result<SongDraft, String> {
     for paragraph in paragraphs {
         let paragraph = paragraph.as_object();
         let text = as_text(paragraph.and_then(|p| p.get("text")));
-        let description = as_text(paragraph.and_then(|p| p.get("description")));
+        let description = as_text(paragraph.and_then(|p| p.get("description").or_else(|| p.get("slide_description"))));
         let lines: Vec<String> = text
             .replace('\r', "")
             .split('\n')
@@ -255,8 +257,11 @@ pub fn parse_holyrics_json(json: &str) -> std::result::Result<Vec<SongEntry>, St
     if !looks_like_holyrics {
         return Err("no es una exportación de canciones de Holyrics".into());
     }
-    let entries = list
-        .iter()
+    Ok(holyrics_entries(&list))
+}
+
+pub fn holyrics_entries(list: &[&Value]) -> Vec<SongEntry> {
+    list.iter()
         .enumerate()
         .map(|(index, item)| {
             let title = as_text(item.as_object().and_then(|object| object.get("title"))).trim();
@@ -266,8 +271,7 @@ pub fn parse_holyrics_json(json: &str) -> std::result::Result<Vec<SongEntry>, St
                 Err(error) => SongEntry::err(name, error),
             }
         })
-        .collect();
-    Ok(entries)
+        .collect()
 }
 
 pub fn file_name_for(title: &str) -> String {
@@ -350,46 +354,55 @@ impl<'a> SongImporter<'a> {
     }
 
     pub fn import(&self, files: &[impl AsRef<Path>]) -> Result<ImportResult> {
+        self.add(self.read_all(files), true)
+    }
+
+    /// Lo mismo que importar, pero sin guardar: cuántas entrarían y cuántas ya están.
+    pub fn check(&self, files: &[impl AsRef<Path>]) -> Result<ImportResult> {
+        self.add(self.read_all(files), false)
+    }
+
+    pub fn import_entries(&self, entries: Vec<SongEntry>) -> Result<ImportResult> {
+        self.add(entries, true)
+    }
+
+    fn read_all(&self, files: &[impl AsRef<Path>]) -> Vec<SongEntry> {
+        let read = |file: &Path| self.read(file).unwrap_or_else(|reason| vec![SongEntry::err(basename(file), reason)]);
+        files.iter().flat_map(|file| read(file.as_ref())).collect()
+    }
+
+    fn add(&self, entries: Vec<SongEntry>, save: bool) -> Result<ImportResult> {
         let mut titles: HashSet<String> = self.songs.all()?.iter().map(|song| song_key(&song.title)).collect();
         let mut lyrics: HashSet<String> = self.songs.all_lyrics()?.iter().map(|text| song_key(text)).collect();
         let mut result = ImportResult { repeated: Some(0), ..Default::default() };
-        for file in files {
-            let file = file.as_ref();
-            let entries = match self.read(file) {
-                Ok(entries) => entries,
-                Err(reason) => {
-                    result.rejected.push(RejectedImport { name: basename(file), reason });
-                    continue;
-                }
+        for entry in entries {
+            let Some(song) = entry.song else {
+                result.rejected.push(RejectedImport {
+                    name: entry.name,
+                    reason: entry.error.unwrap_or_else(|| "no se pudo leer".into()),
+                });
+                continue;
             };
-            for entry in entries {
-                let Some(song) = entry.song else {
-                    result.rejected.push(RejectedImport {
-                        name: entry.name,
-                        reason: entry.error.unwrap_or_else(|| "no se pudo leer".into()),
-                    });
-                    continue;
-                };
-                // Repetida si ya hay una con el mismo título o con la misma letra, también dentro de lo que se importa.
-                let title = song_key(&song.title);
-                let slides = parse_song_text(&song.text);
-                let text = song_key(&slides.iter().map(|slide| slide.text.as_str()).collect::<Vec<_>>().join("\n"));
-                if titles.contains(&title) || (!text.is_empty() && lyrics.contains(&text)) {
-                    result.repeated = result.repeated.map(|count| count + 1);
-                    continue;
-                }
-                // Una canción vacía o rota no puede frenar a las demás del mismo archivo.
-                let input = SongInput { id: None, title: song.title, author: song.author, text: song.text };
-                match self.songs.save(&input) {
-                    Ok(_) => {
-                        titles.insert(title);
-                        if !text.is_empty() {
-                            lyrics.insert(text);
-                        }
-                        result.added += 1;
+            // Repetida si ya hay una con el mismo título o con la misma letra, también dentro de lo que se importa.
+            let title = song_key(&song.title);
+            let slides = parse_song_text(&song.text);
+            let text = song_key(&slides.iter().map(|slide| slide.text.as_str()).collect::<Vec<_>>().join("\n"));
+            if titles.contains(&title) || (!text.is_empty() && lyrics.contains(&text)) {
+                result.repeated = result.repeated.map(|count| count + 1);
+                continue;
+            }
+            // Una canción vacía o rota no puede frenar a las demás del mismo archivo.
+            let input = SongInput { id: None, title: song.title, author: song.author, text: song.text };
+            let saved = if save { self.songs.save(&input).map(drop) } else { Ok(()) };
+            match saved {
+                Ok(()) => {
+                    titles.insert(title);
+                    if !text.is_empty() {
+                        lyrics.insert(text);
                     }
-                    Err(error) => result.rejected.push(RejectedImport { name: entry.name, reason: error.to_string() }),
+                    result.added += 1;
                 }
+                Err(error) => result.rejected.push(RejectedImport { name: entry.name, reason: error.to_string() }),
             }
         }
         Ok(result)

@@ -14,6 +14,7 @@ pub mod migrations;
 pub mod settings;
 pub mod shortcuts;
 pub mod song_import;
+pub mod song_search;
 pub mod songs;
 pub mod themes;
 pub mod timers;

@@ -82,6 +82,9 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         "star" => {
             r#"<path d="m12 4 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8L12 4Z" stroke-linejoin="round"/>"#
         }
+        "heart" => {
+            r#"<path d="M12 19.5S4 15 4 9.4A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 8 2.2c0 5.6-8 10.1-8 10.1Z" stroke-linejoin="round"/>"#
+        }
         "timer" => {
             r#"<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9v4.5l3 2M9.5 3h5" stroke-linecap="round" stroke-linejoin="round"/>"#
         }

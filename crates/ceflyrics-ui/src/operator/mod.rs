@@ -8,6 +8,7 @@ mod layout;
 mod media;
 mod shell;
 mod shortcuts;
+mod song_search;
 mod songs;
 mod styles;
 mod timers;
@@ -17,8 +18,8 @@ mod transmission;
 
 use std::collections::HashSet;
 
-use ceflyrics_core::api::{MediaItem, Shortcut, ShortcutKind, ThemeAssignment};
-use ceflyrics_core::state::{Action, OnAirState, Slide};
+use ceflyrics_core::api::{MediaItem, Shortcut, ShortcutKind, SongSearch, ThemeAssignment};
+use ceflyrics_core::state::{Action, MediaKind, OnAirState, Slide};
 use ceflyrics_core::theme::{ThemeEntry, factory_themes};
 use ceflyrics_core::timers::TimerConfig;
 use ceflyrics_core::verse_parts::verse_parts;
@@ -61,6 +62,14 @@ pub enum Tab {
     Settings,
 }
 
+#[derive(Clone, PartialEq)]
+pub enum SearchState {
+    Idle,
+    /// Cuántas carpetas lleva miradas.
+    Running(u32),
+    Done(SongSearch),
+}
+
 /// Lo que comparten los paneles.
 #[derive(Clone, Copy)]
 pub struct Console {
@@ -74,6 +83,8 @@ pub struct Console {
     pub assignment: RwSignal<ThemeAssignment>,
     pub media: RwSignal<Vec<MediaItem>>,
     pub shortcuts: RwSignal<Vec<Shortcut>>,
+    /// El tipo de atajo que se eligió ver en la barra de arriba.
+    bar_type: RwSignal<Option<&'static str>>,
     saved: Memo<HashSet<String>>,
     pub timers: RwSignal<Vec<TimerConfig>>,
     pub open_song: RwSignal<Option<i64>>,
@@ -81,6 +92,8 @@ pub struct Console {
     open_verse: RwSignal<Option<(String, i64)>>,
     /// Sube al importar: Biblia y Canciones vuelven a pedir sus listas, sin tocar lo que está abierto.
     pub library_rev: RwSignal<u32>,
+    /// Las canciones que se buscan en los discos. Sigue aunque se cambie de menú.
+    pub song_search: RwSignal<SearchState>,
     /// Los tamaños de las partes y lo que está oculto.
     pub layout: RwSignal<Layout>,
     /// Las diapositivas que rodean a la elegida. `film_rev` sube cuando cambia una letra.
@@ -103,11 +116,13 @@ impl Console {
             assignment: RwSignal::new(ThemeAssignment { song: first.clone(), bible: first }),
             media: RwSignal::new(Vec::new()),
             shortcuts,
+            bar_type: RwSignal::new(None),
             saved: Memo::new(move |_| shortcuts.with(|list| list.iter().map(|item| item.reference.clone()).collect())),
             timers: RwSignal::new(Vec::new()),
             open_song: RwSignal::new(None),
             open_verse: RwSignal::new(None),
             library_rev: RwSignal::new(0),
+            song_search: RwSignal::new(SearchState::Idle),
             layout: RwSignal::new(Layout::default()),
             film: RwSignal::new(Vec::new()),
             film_rev: RwSignal::new(0),
@@ -171,7 +186,31 @@ impl Console {
             .with_untracked(|list| list.iter().find(|item| item.reference == reference).map(|item| item.id));
         match existing {
             Some(id) => bridge::send("shortcuts.remove", json!([id])),
-            None => bridge::send("shortcuts.add", json!([reference])),
+            None => {
+                // La barra muestra un tipo por vez: pasa al de este, para que se vea que quedó.
+                self.bar_type.set(Some(self.reference_type(reference)));
+                bridge::send("shortcuts.add", json!([reference]));
+            }
+        }
+    }
+
+    fn reference_type(self, reference: &str) -> &'static str {
+        let is_video = |id: &str| {
+            let is_it = |item: &MediaItem| item.id.to_string() == id && item.kind == MediaKind::Video;
+            self.media.with_untracked(|media| media.iter().any(is_it))
+        };
+        match reference.split_once(':') {
+            Some(("song", _)) => "song",
+            Some(("verse", _)) => "verse",
+            Some((_, id)) if is_video(id) => "video",
+            _ => "image",
+        }
+    }
+
+    /// Guarda en atajos, o saca, lo que está en la vista previa.
+    pub fn toggle_previewed(self) {
+        if let Some(reference) = self.preview.with_untracked(|item| reference_of(item.as_ref()?)) {
+            self.toggle_shortcut(&reference);
         }
     }
 
@@ -250,6 +289,17 @@ impl Console {
     }
 }
 
+/// Con qué nombre se guarda en atajos. Un texto suelto no se puede guardar.
+pub fn reference_of(item: &PreviewItem) -> Option<String> {
+    let (kind, id) = item.key.as_deref()?.split_once(':')?;
+    match kind {
+        "bible" => Some(format!("verse:{}:{id}", film::version_of(&item.slide)?)),
+        // La clave de una canción lleva además la diapositiva.
+        "song" => Some(format!("song:{}", id.split(':').next()?)),
+        _ => Some(format!("{kind}:{id}")),
+    }
+}
+
 /// "verse:RV1909:43003016": la Biblia y el versículo de un atajo.
 pub fn shortcut_verse(shortcut: &Shortcut) -> Option<(String, i64)> {
     let (version, vid) = shortcut.reference.strip_prefix("verse:")?.split_once(':')?;
@@ -279,7 +329,6 @@ pub fn shortcut_item(shortcut: &Shortcut) -> Option<PreviewItem> {
 
 /// El tipo que se lee en la barra y en la pestaña de atajos.
 pub fn shortcut_type(shortcut: &Shortcut) -> &'static str {
-    use ceflyrics_core::state::MediaKind;
     match (shortcut.kind, &shortcut.media) {
         (ShortcutKind::Song, _) => "song",
         (ShortcutKind::Verse, _) => "verse",

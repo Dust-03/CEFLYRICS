@@ -5,6 +5,7 @@
 mod app;
 mod methods;
 mod queue;
+mod song_sources;
 mod startup;
 mod updates;
 mod windows;

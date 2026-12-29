@@ -4,10 +4,26 @@ use leptos::task::spawn_local;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::{Console, REMOVE_FAILED};
+use super::song_search::{SongFinder, start};
+use super::{Console, REMOVE_FAILED, SearchState};
 use crate::bridge::{self, call};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-datos", $($t)* } }; }
+
+/// Lo que cuenta el panel: si está ocupado, cómo salió y qué no entró.
+#[derive(Clone, Copy)]
+pub struct Report {
+    pub busy: RwSignal<bool>,
+    pub message: RwSignal<String>,
+    pub rejected: RwSignal<Vec<RejectedImport>>,
+}
+
+impl Report {
+    pub fn clear(self) {
+        self.message.set(String::new());
+        self.rejected.set(Vec::new());
+    }
+}
 
 fn summary(counts: &DataCounts) -> String {
     let DataCounts { songs, media, themes, timers, shortcuts, bibles, .. } = counts;
@@ -26,9 +42,12 @@ pub fn TransferPanel() -> impl IntoView {
     let accepted = RwSignal::new(false);
     let confirm_import = RwSignal::new(false);
     let confirm_remove = RwSignal::new(String::new());
-    let busy = RwSignal::new(false);
-    let message = RwSignal::new(String::new());
-    let rejected = RwSignal::new(Vec::<RejectedImport>::new());
+    let report = Report {
+        busy: RwSignal::new(false),
+        message: RwSignal::new(String::new()),
+        rejected: RwSignal::new(Vec::new()),
+    };
+    let Report { busy, message, rejected } = report;
     spawn_local(bridge::load(bibles, "bible.list", json!([])));
 
     let changed = move || {
@@ -44,10 +63,10 @@ pub fn TransferPanel() -> impl IntoView {
         changed();
     };
     let import_songs = move |_| {
-        run(busy, message, rejected, "data.import-songs", json!([]), move |result| show_import(&result, "canciones"));
+        run(report, "data.import-songs", json!([]), move |result| show_import(&result, "canciones"));
     };
     let export_songs = move |_| {
-        run(busy, message, rejected, "data.export-songs", json!([]), move |count: i64| {
+        run(report, "data.export-songs", json!([]), move |count: i64| {
             message.set(format!(
                 "Se guardaron {count} canciones. El TXT lleva título y letra; el autor no, y va en \"Exportar todo\"."
             ));
@@ -55,7 +74,7 @@ pub fn TransferPanel() -> impl IntoView {
     };
     let import_bible = move |_| {
         let input = json!([bible_code.get_untracked(), bible_name.get_untracked()]);
-        run(busy, message, rejected, "data.import-bible", input, move |result: ImportResult| {
+        run(report, "data.import-bible", input, move |result: ImportResult| {
             show_import(&result, "libros");
             if result.added > 0 {
                 bible_name.set(String::new());
@@ -76,7 +95,7 @@ pub fn TransferPanel() -> impl IntoView {
         });
     };
     let export_all = move |_| {
-        run(busy, message, rejected, "data.export", json!([]), move |counts: DataCounts| {
+        run(report, "data.export", json!([]), move |counts: DataCounts| {
             let saved = format!("Se guardaron {}.", summary(&counts));
             if counts.missing.is_empty() {
                 message.set(saved);
@@ -92,7 +111,7 @@ pub fn TransferPanel() -> impl IntoView {
     let import_all = move |_| {
         confirm_import.set(false);
         // La consola se vuelve a abrir para mostrar los datos nuevos.
-        run(busy, message, rejected, "data.import", json!([]), move |_: DataCounts| {
+        run(report, "data.import", json!([]), move |_: DataCounts| {
             let _ = window().location().reload();
         });
     };
@@ -178,9 +197,18 @@ pub fn TransferPanel() -> impl IntoView {
                     "Importá archivos TXT, con una línea en blanco entre diapositivas, OpenLyrics (.xml) o el JSON que exporta Holyrics, con todas las canciones juntas. El nombre del TXT es el título."
                 </p>
                 <div class="actions">
-                    <button id="canciones-importar" class="primary" disabled=busy on:click=import_songs>"Importar canciones"</button>
+                    <button
+                        id="canciones-buscar"
+                        class="primary"
+                        disabled=move || busy.get() || matches!(console.song_search.get(), SearchState::Running(_))
+                        on:click=move |_| start(console, report)
+                    >
+                        "Buscar en esta PC"
+                    </button>
+                    <button id="canciones-importar" disabled=busy on:click=import_songs>"Importar canciones"</button>
                     <button id="canciones-exportar" disabled=busy on:click=export_songs>"Exportar canciones"</button>
                 </div>
+                <SongFinder report=report imported=move |result| show_import(result, "canciones") />
             </section>
 
             <section>
@@ -221,17 +249,15 @@ pub fn TransferPanel() -> impl IntoView {
 }
 
 /// Un pedido que abre un diálogo: si se cancela no pasa nada.
-fn run<T: DeserializeOwned + 'static>(
-    busy: RwSignal<bool>,
-    message: RwSignal<String>,
-    rejected: RwSignal<Vec<RejectedImport>>,
+pub fn run<T: DeserializeOwned + 'static>(
+    report: Report,
     method: &'static str,
     args: Value,
     done: impl FnOnce(T) + 'static,
 ) {
+    let Report { busy, message, .. } = report;
     busy.set(true);
-    message.set(String::new());
-    rejected.set(Vec::new());
+    report.clear();
     spawn_local(async move {
         let result = call::<Value>(method, args).await;
         busy.set(false);

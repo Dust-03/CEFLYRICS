@@ -327,10 +327,19 @@ test('la casilla "Abrir con Windows" se anota en Windows y se borra', async () =
 
 // Mira la salida cuadro por cuadro mientras cambia lo proyectado.
 const watchChange = async (action: () => Promise<unknown>) => {
+  // Recién abierta, la ventana puede dibujar un cuadro por segundo: se espera a que dibuje parejo.
+  await output.evaluate(async () => {
+    let last = performance.now();
+    for (let steady = 0; steady < 10;) {
+      const now = await new Promise<number>((done) => requestAnimationFrame(() => done(performance.now())));
+      steady = now - last < 50 ? steady + 1 : 0;
+      last = now;
+    }
+  });
   await output.evaluate(() => {
     const view = window as any;
     view.__seen = [];
-    const end = performance.now() + 1500;
+    view.__end = Infinity;
     const opacity = (selector: string) => {
       const element = document.querySelector(selector);
       return element ? Number(getComputedStyle(element).opacity) : null;
@@ -344,13 +353,14 @@ const watchChange = async (action: () => Promise<unknown>) => {
         oldBody: document.querySelector('.cef-old-body')?.textContent ?? '',
         old: document.querySelectorAll('.cef-old').length,
       });
-      if (performance.now() < end) requestAnimationFrame(look);
+      if (performance.now() < view.__end) requestAnimationFrame(look);
       else view.__done = true;
     };
     view.__done = false;
     look();
   });
   await action();
+  await output.evaluate(() => ((window as any).__end = performance.now() + 1500));
   await output.waitForFunction(() => (window as any).__done);
   return output.evaluate(() => (window as any).__seen as Record<string, any>[]);
 };

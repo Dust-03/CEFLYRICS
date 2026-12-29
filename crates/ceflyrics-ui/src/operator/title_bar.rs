@@ -38,7 +38,7 @@ pub fn TitleBar(aspect: Signal<Option<String>>, light: RwSignal<bool>) -> impl I
     let shown = Memo::new(move |_| layout.with(|layout| layout.top));
     let shortcuts = console.shortcuts;
     let reorder = Reorder::new("data-atajo-barra");
-    let chosen = RwSignal::new(None::<&'static str>);
+    let chosen = console.bar_type;
     // Hasta que se elija uno, el primer tipo que tenga atajos.
     let filter = Memo::new(move |_| {
         chosen.get().unwrap_or_else(|| {
@@ -150,7 +150,12 @@ pub fn TitleBar(aspect: Signal<Option<String>>, light: RwSignal<bool>) -> impl I
     let options = move || {
         TYPE_FILTERS
             .iter()
-            .map(|&(id, label)| v! { <option value=id prop:selected=move || filter.get() == id>{label}</option> })
+            .map(|&(id, label)| {
+                let count = move || {
+                    shortcuts.with(|list| list.iter().filter(|item| shortcut_type(item) == id).count()).to_string()
+                };
+                v! { <option value=id data-detalle=count prop:selected=move || filter.get() == id>{label}</option> }
+            })
             .collect_view()
     };
     let window_buttons = [

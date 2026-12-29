@@ -35,7 +35,7 @@ const TABLES: &[(&str, &[&str])] = &[
     ("timers", &["id", "name", "kind", "seconds", "clock", "message"]),
     ("shortcuts", &["id", "ref", "position"]),
 ];
-const SETTINGS: [&str; 2] = ["themes.assignment", "themes.hidden"];
+const SETTINGS: [&str; 3] = ["themes.assignment", "themes.hidden", crate::bible::FAVORITE_KEY];
 
 fn file_name_re() -> &'static Regex {
     static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([0-9a-f]{64})(\.thumb)?\.([a-z0-9]+)$").unwrap());
@@ -352,10 +352,8 @@ impl<'a> BackupService<'a> {
         let tables = self.export_tables()?;
         let mut settings = Vec::new();
         {
-            let mut statement = self.db.prepare("SELECT key, value_json FROM settings WHERE key IN (?1, ?2)")?;
-            let rows = statement.query_map(params![SETTINGS[0], SETTINGS[1]], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })?;
+            let mut statement = self.db.prepare("SELECT key, value_json FROM settings WHERE key IN (?1, ?2, ?3)")?;
+            let rows = statement.query_map(SETTINGS, |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
             for row in rows {
                 let (key, value_json) = row?;
                 settings.push(json!({ "key": key, "value_json": value_json }));

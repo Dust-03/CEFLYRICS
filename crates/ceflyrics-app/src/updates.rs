@@ -155,7 +155,8 @@ fn offer(app: &App, release: Release) {
                     app,
                     "Actualización descargada",
                     format!(
-                        "CEFLYRICS {version} está lista para instalar.\n\nPodés reiniciar ahora o instalarla al cerrar \
+                        "CEFLYRICS {version} está lista.\n\nSi la instalás ahora, el programa se cierra, se actualiza \
+                         solo y vuelve a abrirse. Windows te va a pedir permiso. También se puede instalar al cerrar \
                          el programa."
                     ),
                     "Reiniciar e instalar",
@@ -163,7 +164,7 @@ fn offer(app: &App, release: Release) {
                 );
                 if now {
                     app.updates.pending.lock().unwrap().take();
-                    if run_installer(&installer, "--updated --force-run") {
+                    if run_installer(&installer, "--updated /S --force-run") {
                         app.handle.exit(0);
                     }
                 }

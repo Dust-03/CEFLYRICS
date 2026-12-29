@@ -75,6 +75,16 @@ async function openMore(phone: Page) {
   if (RUST_EXE) await phone.locator('#control-tab-mas').click();
 }
 
+test('el celular abre con la Biblia favorita de la PC', async () => {
+  test.skip(!RUST_EXE, 'Es de la versión en Rust');
+  await operator.locator('#tab-biblia').click();
+  await operator.locator('#biblia-version').selectOption('KJV');
+  await operator.locator('#biblia-favorita').click();
+  await operator.locator('#tab-transmision').click();
+  const phone = await pairPhone();
+  await expect(phone.getByRole('combobox', { name: 'Versión' })).toHaveValue('KJV');
+});
+
 test('el celular se vincula con el PIN y manda un versículo al aire', async () => {
   await expect(operator.locator('#lan-pin')).toHaveText(/^\d{6}$/);
   await expect(operator.locator('#lan-qr-control')).toBeVisible();

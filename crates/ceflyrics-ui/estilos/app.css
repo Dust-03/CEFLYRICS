@@ -211,7 +211,7 @@ aside.s-app > :where(.s-app) {
 
 .steps.s-app {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr minmax(max-content, 1.4fr) 1fr;
   gap: 8px;
 }
 
@@ -221,6 +221,20 @@ aside.s-app > :where(.s-app) {
   min-height: 44px;
   padding: 0;
   border-radius: 22px;
+}
+
+.step.save.s-app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.step.save.on.s-app svg {
+  fill: currentColor;
 }
 
 .modes.s-app {

@@ -19,6 +19,8 @@
         if (!event.repeat) dispatchEvent(new Event('cef-mostrar-todo'));
         return;
       }
+      // Con un menú desplegado, Esc solo lo cierra: tampoco toca lo que está al aire.
+      if (event.key === 'Escape' && CSS.supports('selector(:open)') && document.querySelector('select:open')) return;
       const button = buttons.find(({ key }) => key && key === event.key);
       if (event.key !== 'F11' && !button) {
         // F10 solo abre el menú de Windows de la ventana y deja la consola sin teclado.

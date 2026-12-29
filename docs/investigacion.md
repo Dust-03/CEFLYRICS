@@ -159,6 +159,7 @@ Fuentes leídas para escribir este documento:
 | [KJV en eBible](https://ebible.org/details.php?id=eng-kjv) | Dominio público fuera del Reino Unido | 2026-11-03 |
 | [OpenLyrics](https://github.com/openlyrics/openlyrics/) | Formato abierto, esquema RelaxNG 0.9 | 2026-11-03 |
 | [API pública de Holyrics](https://raw.githubusercontent.com/holyrics/API-Server/main/README-en.md) | Solo forma de acceso y nombres de métodos, en parte (la lectura no cubrió todo el documento) | 2026-11-03 |
+| [API pública de Holyrics](https://github.com/holyrics/API-Server) | `GetSongs` y `GetSong`, para traer las canciones con Holyrics abierto. Sus archivos internos no se leen | 2026-12-29 |
 | [Licenciamiento de NDI](https://docs.ndi.video/docs/sdk/licensing) y [distribución](https://docs.ndi.video/docs/sdk/software-distribution) | Marca y distribución de DLL | 2026-11-03 |
 | [OpenLP](https://gitlab.com/openlp/openlp) | GPL-3.0 o posterior | 2026-11-03 |
 | [grandiose](https://github.com/stagetimerio/grandiose) | Apache-2.0; las bibliotecas de NDI siguen bajo la licencia de NDI | 2026-11-03 |
