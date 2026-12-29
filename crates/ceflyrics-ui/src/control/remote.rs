@@ -5,6 +5,7 @@ use ceflyrics_core::api::{
 use ceflyrics_core::bible_groups::{TESTAMENTS, book_group, book_short_name};
 use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, key_action_to_action};
 use ceflyrics_core::lan::MAX_SONG_RESULTS;
+use ceflyrics_core::song_text::label_name;
 use ceflyrics_core::state::{Action, OnAirState, OutputMode, Slide};
 use ceflyrics_core::theme::ThemeEntry;
 use ceflyrics_core::timers::TimerConfig;
@@ -21,9 +22,10 @@ use web_sys::{Element, PointerEvent, TouchEvent};
 use super::connection::{self, Connection, Event};
 use super::data::{Data, UploadNote, upload_files};
 use super::timers::{TimerForm, Timers};
-use crate::common::{Screen, media_slide};
-use crate::operator::{is_live, mode_of};
+use crate::common::{Icon, Screen, media_slide, paint_room, showing};
+use crate::operator::{is_live, mode_of, shortcut_text, shortcut_verse};
 use crate::reorder::move_to;
+use crate::running::RunningTimers;
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-remoto", $($t)* } }; }
 
@@ -60,17 +62,30 @@ enum Tab {
     Songs,
     Media,
     Shortcuts,
+    More,
     Timers,
     Data,
 }
 
-const TABS: [(Tab, &str, &str); 5] = [
-    (Tab::Bible, "biblia", "Biblia"),
-    (Tab::Songs, "canciones", "Canciones"),
-    (Tab::Media, "medios", "Medios"),
-    (Tab::Shortcuts, "atajos", "Atajos"),
-    (Tab::Timers, "tiempo", "Tiempo"),
+const TABS: [(Tab, &str, &str, &str); 5] = [
+    (Tab::Bible, "biblia", "Biblia", "bible"),
+    (Tab::Songs, "canciones", "Canciones", "songs"),
+    (Tab::Media, "medios", "Medios", "media"),
+    (Tab::Shortcuts, "atajos", "Atajos", "star"),
+    (Tab::More, "mas", "Más", "more"),
 ];
+// Al buscar se muestran las primeras canciones; el resto, si se pide.
+const MAX_FOUND: usize = 6;
+const THEME_KEY: &str = "cef-theme";
+const BIG_KEY: &str = "cef-lista-grande";
+
+/// Lo que recorren las flechas ‹ ›.
+#[derive(Clone, Copy, PartialEq)]
+enum Steps {
+    Song,
+    Bible,
+    Nothing,
+}
 
 /// Todo lo que se ve en el celular.
 #[derive(Clone, Copy)]
@@ -96,7 +111,7 @@ pub struct Phone {
     current_part: RwSignal<usize>,
     verses: RwSignal<Vec<BibleVerse>>,
 
-    song_query: RwSignal<String>,
+    songs_found: RwSignal<Vec<SongSummary>>,
     songs: RwSignal<Vec<SongSummary>>,
     song: RwSignal<Option<Song>>,
     slide_index: RwSignal<Option<usize>>,
@@ -159,7 +174,7 @@ impl Phone {
             current_id: RwSignal::new(None),
             current_part: RwSignal::new(0),
             verses: RwSignal::new(Vec::new()),
-            song_query: RwSignal::new(String::new()),
+            songs_found: RwSignal::new(Vec::new()),
             songs: RwSignal::new(Vec::new()),
             song: RwSignal::new(None),
             slide_index: RwSignal::new(None),
@@ -196,7 +211,7 @@ impl Phone {
         self.load_themes().await;
         self.load_media().await;
         self.load_shortcuts().await;
-        self.search_songs().await;
+        self.load_songs().await;
         self.load_keys().await;
         self.load_timers().await;
         self.load_books().await;
@@ -312,9 +327,28 @@ impl Phone {
 
     fn clear_bible(self) {
         self.query.set(String::new());
+        self.songs_found.set(Vec::new());
         self.book.set(None);
         self.chapter.set(None);
         self.clear_verses();
+    }
+
+    /// El buscador de arriba: canciones y versículos, desde cualquier pestaña.
+    fn search(self, text: String) {
+        self.query.set(text);
+        self.tab.set(Tab::Bible);
+        spawn_local(self.search_bible());
+        spawn_local(async move {
+            let text = self.query.with_untracked(|query| query.trim().to_string());
+            let songs = if text.is_empty() {
+                Vec::new()
+            } else {
+                self.connection.call("songs.list", json!([text])).await.unwrap_or_default()
+            };
+            if self.query.with_untracked(|query| query.trim() == text) {
+                self.songs_found.set(songs);
+            }
+        });
     }
 
     async fn search_bible(self) {
@@ -352,12 +386,45 @@ impl Phone {
     async fn open_chapter(self, number: i64) {
         let Some(book) = self.book.with_untracked(|book| book.as_ref().map(|book| book.book)) else { return };
         self.chapter.set(Some(number));
-        let args = json!([self.version.get_untracked(), book, number]);
+        let version = self.version.get_untracked();
+        let args = json!([version, book, number]);
         let verses: Vec<BibleVerse> = self.connection.call("bible.chapter", args).await.unwrap_or_default();
+        // Mientras tanto se pudo abrir otro.
+        let open = self.book.with_untracked(|book| book.as_ref().map(|book| book.book));
+        if (open, self.chapter.get_untracked()) != (Some(book), Some(number))
+            || self.version.with_untracked(|now| *now != version)
+        {
+            return;
+        }
+        // Si lo elegido es de este capítulo, las flechas siguen desde ahí.
+        let chosen = self.selected.get_untracked().filter(|item| {
+            item.vid().is_some_and(|vid| {
+                item.key == format!("bible:{version}:{vid}") && verses.iter().any(|verse| verse.vid == vid)
+            })
+        });
         self.chapter_ids.set(verses.iter().map(|verse| verse.vid).collect());
         self.verses.set(verses);
-        self.current_id.set(None);
-        self.current_part.set(0);
+        self.current_id.set(chosen.as_ref().and_then(Item::vid));
+        self.current_part.set(chosen.map_or(0, |item| item.part));
+    }
+
+    /// Abre el capítulo de un atajo, en su Biblia: con ‹ › se pasa a los versículos de al lado.
+    async fn open_around(self, version: String, vid: i64) {
+        let same_version = self.version.with_untracked(|now| *now == version);
+        if same_version && self.chapter_ids.with_untracked(|ids| ids.contains(&vid)) {
+            return;
+        }
+        self.clear_bible();
+        if !same_version {
+            self.version.set(version);
+            self.load_books().await;
+        }
+        // Mientras tanto se pudo elegir otra cosa.
+        if self.selected.with_untracked(|item| item.as_ref().and_then(Item::vid)) == Some(vid) {
+            let book = vid / 1_000_000;
+            self.book.set(self.books.with_untracked(|books| books.iter().find(|item| item.book == book).cloned()));
+            self.open_chapter(vid / 1000 % 1000).await;
+        }
     }
 
     async fn change_version(self) {
@@ -418,13 +485,13 @@ impl Phone {
         self.send_to_air(self.verse_item(&verse, part));
     }
 
-    async fn search_songs(self) {
-        self.fill(self.songs, "songs.list", json!([self.song_query.get_untracked()])).await;
+    async fn load_songs(self) {
+        self.fill(self.songs, "songs.list", json!([""])).await;
     }
 
     // La canción abierta se actualiza sin perder la diapositiva elegida; si la borraron, se cierra.
     async fn refresh_songs(self) {
-        self.search_songs().await;
+        self.load_songs().await;
         let open = || self.song.with_untracked(|song| song.as_ref().map(|song| song.id));
         let Some(id) = open() else { return };
         let fresh = self.connection.call::<Option<Song>>("songs.get", json!([id])).await;
@@ -438,8 +505,8 @@ impl Phone {
         self.slide_index.set(None);
     }
 
-    fn show_song_slide(self, index: usize) {
-        let item = self.song.with_untracked(|song| {
+    fn song_item(self, index: usize) -> Option<Item> {
+        self.song.with_untracked(|song| {
             let song = song.as_ref()?;
             Some(Item {
                 kind: Kind::Song,
@@ -453,10 +520,45 @@ impl Phone {
                 },
                 part: 0,
             })
-        });
-        if let Some(item) = item {
+        })
+    }
+
+    fn show_song_slide(self, index: usize) {
+        if let Some(item) = self.song_item(index) {
             self.slide_index.set(Some(index));
             self.send_to_air(item);
+        }
+    }
+
+    // Lo de la pestaña que se mira; en las demás, lo último que se eligió.
+    fn steps(self) -> Steps {
+        let has_song = self.song.with(Option::is_some);
+        let ids = self.navigation_ids();
+        let (kind, vid) =
+            self.selected.with(|item| (item.as_ref().map(|item| item.kind), item.as_ref().and_then(Item::vid)));
+        match (self.tab.get(), kind) {
+            (Tab::Songs, _) if has_song => Steps::Song,
+            (Tab::Bible, _) if !ids.is_empty() => Steps::Bible,
+            (Tab::Songs | Tab::Bible, _) => Steps::Nothing,
+            (_, Some(Kind::Song)) if has_song => Steps::Song,
+            // Con otro capítulo abierto, la flecha saldría en cualquier lado.
+            (_, Some(Kind::Bible)) if vid.is_some_and(|vid| ids.contains(&vid)) => Steps::Bible,
+            _ => Steps::Nothing,
+        }
+    }
+
+    fn step(self, forward: bool) {
+        match untrack(|| self.steps()) {
+            Steps::Song => {
+                let now = self.slide_index.get_untracked();
+                let next =
+                    if forward { Some(now.map_or(0, |now| now + 1)) } else { now.and_then(|now| now.checked_sub(1)) };
+                if let Some(next) = next {
+                    self.show_song_slide(next);
+                }
+            }
+            Steps::Bible => spawn_local(self.move_verse(forward)),
+            Steps::Nothing => {}
         }
     }
 
@@ -464,20 +566,21 @@ impl Phone {
         match (shortcut.kind, &shortcut.media, shortcut.song_id) {
             (ShortcutKind::Media, Some(media), _) => self.tap(media_item(media)),
             (ShortcutKind::Verse, ..) => {
-                // "verse:RV1909:43003016": acá la clave lleva también la versión.
-                let place = shortcut.reference.split_once(':').map_or("", |(_, place)| place);
+                let Some((version, vid)) = shortcut_verse(shortcut) else { return };
                 self.tap(Item {
                     kind: Kind::Bible,
-                    key: format!("bible:{place}"),
+                    // Acá la clave lleva también la versión.
+                    key: format!("bible:{version}:{vid}"),
                     label: shortcut.title.clone(),
                     slide: Slide {
-                        body: shortcut.text.clone(),
+                        body: shortcut_text(shortcut),
                         title: shortcut.title.clone(),
                         theme: None,
                         media: None,
                     },
                     part: 0,
                 });
+                spawn_local(self.open_around(version, vid));
             }
             (_, _, Some(id)) => {
                 self.tab.set(Tab::Songs);
@@ -488,23 +591,23 @@ impl Phone {
     }
 
     // Volver a tocar la pestaña en la que se está lleva al inicio de ese menú.
-    fn open_tab(self, tab: Tab, content: NodeRef<html::Main>) {
+    fn open_tab(self, tab: Tab) {
         if self.tab.get_untracked() == tab {
             match tab {
                 Tab::Bible => self.clear_bible(),
-                Tab::Songs => {
-                    self.song.set(None);
-                    self.song_query.set(String::new());
-                    spawn_local(self.search_songs());
-                }
-                Tab::Timers => self.timer_form.set(None),
+                Tab::Songs => self.song.set(None),
                 _ => {}
             }
-            if let Some(content) = content.get_untracked() {
-                content.set_scroll_top(0);
-            }
+        }
+        if tab == Tab::More {
+            self.timer_form.set(None);
         }
         self.tab.set(tab);
+    }
+
+    fn is_on_air(self, key: &str) -> bool {
+        self.on_air.with(|state| state.slide.is_some() && state.mode == OutputMode::Live)
+            && self.air_key.with(|air| air.as_deref() == Some(key))
     }
 
     fn is_selected(self, key: &str) -> bool {
@@ -531,161 +634,188 @@ pub fn Remote(token: String, on_leave: impl Fn(Connection, bool) + Copy + Send +
     let content = NodeRef::<html::Main>::new();
     let live = Memo::new(move |_| phone.on_air.with(is_live));
 
-    let buttons = move || {
-        phone
-            .key_buttons
-            .get()
-            .into_iter()
-            .map(|KeyButton { label, action, .. }| {
-                let mode = mode_of(action);
-                let active = move || mode.is_some_and(|mode| phone.on_air.with(|state| state.mode == mode));
-                let name = match action {
-                    KeyAction::Wallpaper => Some("wallpaper"),
-                    KeyAction::Background => Some("background"),
-                    KeyAction::Black => Some("black"),
-                    KeyAction::Clear => None,
-                };
-                v! {
-                    <button
-                        id=mode.is_none().then_some("control-quitar")
-                        data-modo=name
-                        class:primary=active
-                        on:click=move |_| phone.connection.dispatch(&key_action_to_action(action))
-                    >
-                        {label}
-                    </button>
-                }
-            })
-            .collect_view()
+    let storage = || window().local_storage().ok().flatten();
+    let saved = move |key: &str| storage().and_then(|storage| storage.get_item(key).ok()?);
+    let light = RwSignal::new(saved(THEME_KEY).as_deref() == Some("light"));
+    // La lista con todo el alto: se van las pantallas y el menú, quedan los botones.
+    let big = RwSignal::new(saved(BIG_KEY).is_some());
+    Effect::new(move |_| {
+        let theme = if light.get() { "light" } else { "dark" };
+        if let Some(root) = document().document_element() {
+            let _ = root.set_attribute("data-theme", theme);
+        }
+        if let Some(storage) = storage() {
+            let _ = storage.set_item(THEME_KEY, theme);
+            let _ = if big.get() { storage.set_item(BIG_KEY, "1") } else { storage.remove_item(BIG_KEY) };
+        }
+    });
+    let bible_theme = move || {
+        let id = phone.assignment.with(|assignment| assignment.as_ref().map(|assignment| assignment.bible.clone()))?;
+        phone.themes.with(|themes| themes.iter().find(|entry| entry.id == id).map(|entry| entry.theme.clone()))
     };
+    paint_room(phone.on_air.into(), Signal::stored(true), bible_theme);
+
     let panel = move || match phone.tab.get() {
         Tab::Bible => view! { <Bible /> }.into_any(),
         Tab::Songs => view! { <Songs /> }.into_any(),
         Tab::Media => view! { <Media /> }.into_any(),
         Tab::Shortcuts => view! { <Shortcuts /> }.into_any(),
-        Tab::Timers => view! { <Timers /> }.into_any(),
-        Tab::Data => view! { <Data /> }.into_any(),
+        Tab::More => view! { <More light=light on_leave=move || on_leave(phone.connection, false) /> }.into_any(),
+        Tab::Timers => view! { <BackToMore /> <Timers /> }.into_any(),
+        Tab::Data => view! { <BackToMore /> <Data /> }.into_any(),
     };
+    // Cada pestaña empieza arriba, o donde se vea lo elegido.
+    Effect::new(move |_| {
+        phone.tab.track();
+        if let Some(content) = content.get() {
+            content.set_scroll_top(0);
+            request_animation_frame(move || {
+                if let Ok(Some(chosen)) = content.query_selector(".row.on") {
+                    let options = web_sys::ScrollIntoViewOptions::new();
+                    options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+                    chosen.scroll_into_view_with_scroll_into_view_options(&options);
+                }
+            });
+        }
+    });
+    let preview = Signal::derive(move || {
+        (phone.themes.track(), phone.assignment.track());
+        showing(phone.selected.get().map(|item| phone.with_theme(&item)))
+    });
+    let tabs = TABS
+        .iter()
+        .map(|&(tab, id, label, icon)| {
+            let active = move || {
+                let now = phone.tab.get();
+                now == tab || tab == Tab::More && matches!(now, Tab::Timers | Tab::Data)
+            };
+            v! {
+                <button id=format!("control-tab-{id}") class:active=active on:click=move |_| phone.open_tab(tab)>
+                    <Icon name=icon />
+                    {label}
+                </button>
+            }
+        })
+        .collect_view();
 
     v! {
-        <div class="remote">
+        <div class="remote" class:big=big>
             <header>
-                <div class="screen-row">
-                    <div class="preview" class:lit=live>
-                        <Screen id="control-aire" state=phone.on_air now=connection::now />
-                    </div>
-                    <div class="modes">{buttons}</div>
+                <div class="grab">
+                    <label class="find">
+                        <Icon name="search" />
+                        <input
+                            id="control-buscar"
+                            type="search"
+                            placeholder="Cita, palabra o canción"
+                            aria-label="Buscar en la Biblia y las canciones"
+                            autocomplete="off"
+                            prop:value=phone.query
+                            on:input:target=move |event| phone.search(event.target().value())
+                        />
+                    </label>
+                    <button id="control-agrandar" on:click=move |_| big.update(|big| *big = !*big)>
+                        {move || v! { <Icon name=if big.get() { "up" } else { "fullscreen" } /> }}
+                        {move || if big.get() { "Menú" } else { "Agrandar" }}
+                    </button>
                 </div>
                 {move || (!phone.online.get()).then(|| v! { <p id="control-offline" class="offline">"Buscando la PC…"</p> })}
+                <RunningTimers
+                    on_air=phone.on_air
+                    timers=phone.timers
+                    now=connection::now
+                    call=move |method, id| {
+                        spawn_local(async move { drop(phone.connection.call::<Value>(method, json!([id])).await) });
+                    }
+                    dispatch=move |action| phone.connection.dispatch(&action)
+                />
             </header>
             <main node_ref=content>{panel}</main>
-            <Footer content=content on_leave=move || on_leave(phone.connection, false) />
+            <div class="pair" hidden=big>
+                <div>
+                    <h2>"Vista previa"</h2>
+                    <Screen id="control-previa" state=preview now=connection::now />
+                </div>
+                <div>
+                    <h2 class:lit=live>"Al aire"</h2>
+                    <Screen id="control-aire" state=phone.on_air now=connection::now />
+                </div>
+            </div>
+            <ActionBar />
+            <nav hidden=big>{tabs}</nav>
         </div>
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Bottom {
-    Leaving,
-    Song,
-    Verse,
-    Send,
+/// Un botón de salida, con el nombre que le pusieron en la PC.
+#[component]
+fn ModeButton(button: KeyButton) -> impl IntoView {
+    let phone = expect_context::<Phone>();
+    let KeyButton { label, action, .. } = button;
+    let mode = mode_of(action);
+    let active = move || mode.is_some_and(|mode| phone.on_air.with(|state| state.mode == mode));
+    let name = match action {
+        KeyAction::Wallpaper => Some("wallpaper"),
+        KeyAction::Background => Some("background"),
+        KeyAction::Black => Some("black"),
+        KeyAction::Clear => None,
+    };
+    v! {
+        <button
+            class="mode"
+            id=mode.is_none().then_some("control-quitar")
+            data-modo=name
+            class:primary=active
+            on:click=move |_| phone.connection.dispatch(&key_action_to_action(action))
+        >
+            {label}
+        </button>
+    }
 }
 
+/// Lo que se usa todo el tiempo, siempre a la vista: ‹, Al aire, › y Negro.
 #[component]
-fn Footer(content: NodeRef<html::Main>, on_leave: impl Fn() + Copy + Send + 'static) -> impl IntoView {
+fn ActionBar() -> impl IntoView {
     let phone = expect_context::<Phone>();
-    let leaving = RwSignal::new(false);
-    // Lo elegido con un toque que todavía no está al aire: mientras tanto se ve "Al aire" y no las flechas.
-    let can_send = Memo::new(move |_| {
-        let on_air = phone.on_air.with(|state| state.slide.is_some() && state.mode == OutputMode::Live);
-        phone.selected.with(|item| {
-            item.as_ref().is_some_and(|item| !(on_air && phone.air_key.with(|key| key.as_ref() == Some(&item.key))))
-        })
-    });
-    let bottom = Memo::new(move |_| {
-        if leaving.get() {
-            Bottom::Leaving
-        } else if phone.tab.get() == Tab::Songs && phone.song.with(Option::is_some) {
-            Bottom::Song
-        } else if phone.tab.get() == Tab::Bible && !can_send.get() && !phone.navigation_ids().is_empty() {
-            Bottom::Verse
-        } else {
-            Bottom::Send
+    // Lo elegido con un toque que todavía no está al aire.
+    let can_send =
+        Memo::new(move |_| phone.selected.with(|item| item.as_ref().is_some_and(|item| !phone.is_on_air(&item.key))));
+    let steps = Memo::new(move |_| phone.steps());
+    let can_step = Memo::new(move |_| match steps.get() {
+        Steps::Nothing => (false, false),
+        Steps::Song => {
+            let count = phone.song.with(|song| song.as_ref().map_or(0, |song| song.slides.len()));
+            let index = phone.slide_index.get();
+            (index.is_some_and(|index| index > 0), index.map_or(0, |index| index + 1) < count)
+        }
+        Steps::Bible => {
+            let ids = phone.navigation_ids();
+            let current = phone.current_id.get();
+            let index = current.and_then(|vid| ids.iter().position(|id| *id == vid));
+            let parts = phone.verses.with(|verses| {
+                verses.iter().find(|verse| Some(verse.vid) == current).map_or(0, |verse| verse_parts(&verse.text).len())
+            });
+            let part = phone.current_part.get();
+            let back = part > 0 || index.is_some_and(|index| index > 0);
+            (back, part + 1 < parts || index.map_or(!ids.is_empty(), |index| index + 1 < ids.len()))
         }
     });
-    let place = Memo::new(move |_| {
-        let ids = phone.navigation_ids();
-        let current = phone.current_id.get();
-        let index = current.and_then(|vid| ids.iter().position(|id| *id == vid));
-        let parts = phone.verses.with(|verses| {
-            verses.iter().find(|verse| Some(verse.vid) == current).map_or(0, |verse| verse_parts(&verse.text).len())
-        });
-        let part = phone.current_part.get();
-        let back = part > 0 || index.is_some_and(|index| index > 0);
-        let on = part + 1 < parts || index.map_or(!ids.is_empty(), |index| index + 1 < ids.len());
-        (back, on)
-    });
-    let at_end = move || {
-        let count = phone.song.with(|song| song.as_ref().map_or(0, |song| song.slides.len()));
-        phone.slide_index.get().map_or(0, |index| index + 1) >= count
+    let id = move |song: &'static str, verse: &'static str| if steps.get() == Steps::Bible { verse } else { song };
+    let black = move || {
+        let button = phone.key_buttons.with(|buttons| first_black(buttons).cloned());
+        button.map(|button| v! { <ModeButton button=button /> })
     };
-
-    let action = move || {
-        match bottom.get() {
-        Bottom::Leaving => v! {
-            <p id="control-confirmar" class="confirm">"¿Desvincular este celular? Después hay que escribir el PIN de nuevo."</p>
-            <div class="stepper">
-                <button id="control-salir-no" on:click=move |_| leaving.set(false)>"Cancelar"</button>
-                <button id="control-salir-si" class="live" on:click=move |_| on_leave()>"Sí, desvincular"</button>
-            </div>
-        }
-        .into_any(),
-        Bottom::Song => v! {
-            <div class="stepper">
-                <button
-                    id="control-anterior"
-                    disabled=move || phone.slide_index.get().unwrap_or(0) == 0
-                    on:click=move |_| {
-                        if let Some(index) = phone.slide_index.get_untracked().and_then(|index| index.checked_sub(1)) {
-                            phone.show_song_slide(index);
-                        }
-                    }
-                >
-                    "‹ Anterior"
-                </button>
-                <button
-                    id="control-siguiente"
-                    class="live"
-                    disabled=at_end
-                    on:click=move |_| phone.show_song_slide(phone.slide_index.get_untracked().map_or(0, |index| index + 1))
-                >
-                    "Siguiente ›"
-                </button>
-            </div>
-        }
-        .into_any(),
-        Bottom::Verse => v! {
-            <div class="stepper">
-                <button
-                    id="control-versiculo-anterior"
-                    disabled=move || !place.get().0
-                    on:click=move |_| spawn_local(phone.move_verse(false))
-                >
-                    "‹ Anterior"
-                </button>
-                <button
-                    id="control-versiculo-siguiente"
-                    class="live"
-                    disabled=move || !place.get().1
-                    on:click=move |_| spawn_local(phone.move_verse(true))
-                >
-                    "Siguiente ›"
-                </button>
-            </div>
-        }
-        .into_any(),
-        Bottom::Send => v! {
+    v! {
+        <div class="actions">
+            <button
+                class="step"
+                id=move || id("control-anterior", "control-versiculo-anterior")
+                aria-label="Anterior"
+                disabled=move || !can_step.get().0
+                on:click=move |_| phone.step(false)
+            >
+                <Icon name="previous" />
+            </button>
             <button
                 id="control-aire-boton"
                 class="live send"
@@ -696,76 +826,79 @@ fn Footer(content: NodeRef<html::Main>, on_leave: impl Fn() + Copy + Send + 'sta
                     }
                 }
             >
-                {move || match phone.selected.get() {
-                    Some(item) => format!("Al aire: {}", item.label),
-                    None => "Un toque elige, dos van al aire".into(),
-                }}
+                "Al aire"
+            </button>
+            <button
+                class="step"
+                id=move || id("control-siguiente", "control-versiculo-siguiente")
+                aria-label="Siguiente"
+                disabled=move || !can_step.get().1
+                on:click=move |_| phone.step(true)
+            >
+                <Icon name="next" />
+            </button>
+            {black}
+        </div>
+    }
+}
+
+fn first_black(buttons: &[KeyButton]) -> Option<&KeyButton> {
+    buttons.iter().find(|button| button.action == KeyAction::Black)
+}
+
+#[component]
+fn BackToMore() -> impl IntoView {
+    let phone = expect_context::<Phone>();
+    let back = move |_| {
+        phone.timer_form.set(None);
+        phone.tab.set(Tab::More);
+    };
+    v! { <button class="back" on:click=back>"‹ Más"</button> }
+}
+
+/// Lo que se usa menos: los demás botones de salida, los temporizadores, los datos y el celular mismo.
+#[component]
+fn More(light: RwSignal<bool>, on_leave: impl Fn() + Copy + Send + 'static) -> impl IntoView {
+    let phone = expect_context::<Phone>();
+    let leaving = RwSignal::new(false);
+    let modes = move || {
+        let buttons = phone.key_buttons.get();
+        // El de Negro ya está abajo, siempre a la vista.
+        let shown = first_black(&buttons).cloned();
+        let rest = buttons.into_iter().filter(|button| Some(button) != shown.as_ref());
+        rest.map(|button| v! { <ModeButton button=button /> }).collect_view()
+    };
+    let tile = move |tab: Tab, id: &'static str, icon: &'static str, label: &'static str| {
+        v! {
+            <button id=id on:click=move |_| phone.tab.set(tab)>
+                <Icon name=icon />
+                {label}
             </button>
         }
-        .into_any(),
-    }
     };
-    let tabs = TABS
-        .iter()
-        .map(|&(tab, id, label)| {
-            v! {
-                <button
-                    id=format!("control-tab-{id}")
-                    class:active=move || phone.tab.get() == tab
-                    on:click=move |_| phone.open_tab(tab, content)
-                >
-                    {label}
-                </button>
-            }
-        })
-        .collect_view();
-
     v! {
-        <footer>
-            {action}
-            <nav>
-                {tabs}
-                <button
-                    id="control-tab-datos"
-                    class:active=move || phone.tab.get() == Tab::Data
-                    aria-label="Exportar o importar todo"
-                    on:click=move |_| phone.open_tab(Tab::Data, content)
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        width="20"
-                        height="20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4" />
-                    </svg>
-                </button>
-                <button
-                    id="control-salir"
-                    class="leave"
-                    aria-label="Desvincular este celular"
-                    on:click=move |_| leaving.set(true)
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        width="20"
-                        height="20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M12 3v9M6.8 6.8a7.5 7.5 0 1 0 10.4 0" />
-                    </svg>
-                </button>
-            </nav>
-        </footer>
+        <h2>"Pantalla"</h2>
+        <div class="modes">{modes}</div>
+        <h2>"Más"</h2>
+        <div class="tiles">
+            {tile(Tab::Timers, "control-tab-tiempo", "timer", "Temporizadores")}
+            {tile(Tab::Data, "control-tab-datos", "transfer", "Exportar o importar todo")}
+            <button id="control-tema" on:click=move |_| light.update(|light| *light = !*light)>
+                <Icon name="light" />
+                {move || if light.get() { "Modo oscuro" } else { "Modo claro" }}
+            </button>
+            <button id="control-salir" on:click=move |_| leaving.set(true)>
+                <Icon name="close" />
+                "Desvincular este celular"
+            </button>
+        </div>
+        {move || leaving.get().then(|| v! {
+            <p id="control-confirmar" class="confirm">"¿Desvincular este celular? Después hay que escribir el PIN de nuevo."</p>
+            <div class="stepper">
+                <button id="control-salir-no" on:click=move |_| leaving.set(false)>"Cancelar"</button>
+                <button id="control-salir-si" class="live" on:click=move |_| on_leave()>"Sí, desvincular"</button>
+            </div>
+        })}
     }
 }
 
@@ -854,12 +987,14 @@ fn Bible() -> impl IntoView {
             .map(|verse| {
                 let item = phone.verse_item(&verse, 0);
                 let key = item.key.clone();
+                let air_key = key.clone();
                 let reference = format!("verse:{}:{}", version.get_untracked(), verse.vid);
                 v! {
                     <li class="starred">
                         <button
                             class="row"
                             class:on=move || phone.is_selected(&key)
+                            class:air=move || phone.is_on_air(&air_key)
                             on:click=move |_| phone.tap(item.clone())
                         >
                             <small>{verse.label}</small>
@@ -871,6 +1006,34 @@ fn Bible() -> impl IntoView {
                 }
             })
             .collect_view()
+    };
+    let show_all = RwSignal::new(false);
+    let found = move || {
+        let mut songs = phone.songs_found.get();
+        let count = songs.len();
+        if !show_all.get() {
+            songs.truncate(MAX_FOUND);
+        }
+        let more = count > songs.len();
+        (count > 0).then(|| {
+            let rows = songs
+                .into_iter()
+                .map(|song| {
+                    let id = song.id;
+                    let open = move |_| {
+                        phone.tab.set(Tab::Songs);
+                        spawn_local(phone.open_song(id));
+                    };
+                    v! { <button class="hit" data-encontrada=id.to_string() on:click=open><Icon name="songs" />{song.title}</button> }
+                })
+                .collect_view();
+            v! {
+                <h3>"Canciones"</h3>
+                {rows}
+                {more.then(|| v! { <button class="back" on:click=move |_| show_all.set(true)>{format!("Ver las {count} canciones")}</button> })}
+                <h3>"Biblia"</h3>
+            }
+        })
     };
     let body = move || match (book.get(), chapter.get()) {
         (Some(current), None) => {
@@ -893,17 +1056,12 @@ fn Bible() -> impl IntoView {
         .into_any(),
     };
     v! {
-        <div class="search">
-            <input
-                id="control-buscar"
-                type="search"
-                placeholder="Cita o palabra"
-                prop:value=query
-                on:input:target=move |event| {
-                    query.set(event.target().value());
-                    spawn_local(phone.search_bible());
-                }
-            />
+        <div class="top">
+            {move || if searching.get() || book.with(Option::is_some) {
+                v! { <button class="back" on:click=move |_| phone.clear_bible()>"‹ Libros"</button> }.into_any()
+            } else {
+                v! { <h2>"Biblia"</h2> }.into_any()
+            }}
             <select
                 aria-label="Versión"
                 on:change:target=move |event| {
@@ -914,9 +1072,7 @@ fn Bible() -> impl IntoView {
                 {options}
             </select>
         </div>
-        {move || (searching.get() || book.with(Option::is_some)).then(|| v! {
-            <button class="back" on:click=move |_| phone.clear_bible()>"‹ Libros"</button>
-        })}
+        {found}
         {body}
     }
 }
@@ -924,7 +1080,7 @@ fn Bible() -> impl IntoView {
 #[component]
 fn Songs() -> impl IntoView {
     let phone = expect_context::<Phone>();
-    let Phone { song, songs, song_query, slide_index, .. } = phone;
+    let Phone { song, songs, slide_index, .. } = phone;
     move || match song.get() {
         Some(open) => {
             let slides = open
@@ -932,14 +1088,22 @@ fn Songs() -> impl IntoView {
                 .into_iter()
                 .enumerate()
                 .map(|(index, slide)| {
+                    let key = format!("song:{}:{index}", open.id);
+                    let choose = move |_| {
+                        if let Some(item) = phone.song_item(index) {
+                            slide_index.set(Some(index));
+                            phone.tap(item);
+                        }
+                    };
                     v! {
                         <li>
                             <button
                                 class="row"
                                 class:on=move || slide_index.get() == Some(index)
-                                on:click=move |_| phone.show_song_slide(index)
+                                class:air=move || phone.is_on_air(&key)
+                                on:click=choose
                             >
-                                <small>{slide.label}</small>
+                                <small>{label_name(&slide.label)}</small>
                                 " "
                                 <span class="lyrics">{slide.text}</span>
                             </button>
@@ -966,7 +1130,7 @@ fn Songs() -> impl IntoView {
                 let more = (list.len() >= MAX_SONG_RESULTS).then(|| {
                     v! {
                         <p class="hint">
-                            {format!("La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribí más del título o de la letra.")}
+                            {format!("La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribila en el buscador de arriba.")}
                         </p>
                     }
                 });
@@ -987,19 +1151,7 @@ fn Songs() -> impl IntoView {
                     .collect_view();
                 v! { <ul>{rows}</ul> {more} }.into_any()
             };
-            v! {
-                <input
-                    type="search"
-                    placeholder="Buscar canción"
-                    prop:value=song_query
-                    on:input:target=move |event| {
-                        song_query.set(event.target().value());
-                        spawn_local(phone.search_songs());
-                    }
-                />
-                {list}
-            }
-            .into_any()
+            list.into_any()
         }
     }
 }

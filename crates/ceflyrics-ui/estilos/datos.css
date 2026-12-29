@@ -30,7 +30,7 @@ p.s-datos,
 }
 
 .warning.s-datos {
-  color: var(--live);
+  color: var(--live-text);
 }
 
 .actions.s-datos {

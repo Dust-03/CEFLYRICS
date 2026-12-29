@@ -48,7 +48,7 @@ header.s-teclas p:where(.s-teclas) {
   min-height: 44px;
   padding: 6px 10px;
   font-weight: 600;
-  background: var(--surface);
+  background: var(--field);
   border: 1px solid var(--line);
   border-bottom-width: 3px;
   border-radius: var(--radius);

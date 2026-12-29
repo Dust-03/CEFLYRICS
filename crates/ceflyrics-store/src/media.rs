@@ -6,6 +6,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use ceflyrics_core::state::MediaKind;
+use ceflyrics_core::util::js_slice;
 use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
@@ -13,6 +14,8 @@ pub use ceflyrics_core::api::{MediaAddResult, MediaItem};
 pub use ceflyrics_core::media::{MEDIA_EXTENSIONS, MEDIA_SCHEME, kind_for_extension};
 
 use crate::{Result, StoreError};
+
+const MAX_NAME: usize = 120;
 
 // Hace la miniatura de un archivo. Devuelve un JPEG, o None si no se pudo.
 pub type MakeThumbnail = Box<dyn Fn(&Path, MediaKind) -> Option<Vec<u8>> + Send + Sync>;
@@ -167,6 +170,16 @@ impl<'a> MediaService<'a> {
             .optional()?)
     }
 
+    /// Cambia el nombre con el que se ve. El archivo se guarda por su contenido: no se toca.
+    pub fn rename(&self, id: i64, name: &str) -> Result<String> {
+        let name = js_slice(&name.split_whitespace().collect::<Vec<_>>().join(" "), MAX_NAME);
+        if name.is_empty() {
+            return Err(StoreError::Message("Falta el nombre del archivo".into()));
+        }
+        self.db.execute("UPDATE media SET original_name = ?1 WHERE id = ?2", params![name, id])?;
+        Ok(name)
+    }
+
     /// `release` espera a que ffmpeg suelte el video: Windows no deja borrar lo que otro está leyendo.
     pub fn remove(&self, id: i64, release: impl FnOnce()) -> Result<()> {
         let Some(row) = self.row(id)? else {
@@ -244,6 +257,12 @@ mod tests {
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
 
         let id = media.list().unwrap()[0].id;
+        assert_eq!(media.rename(id, "  Fondo \n de Navidad ").unwrap(), "Fondo de Navidad");
+        assert!(media.rename(id, " ").is_err());
+        // Volver a importarlo no le devuelve el nombre de antes.
+        media.add(&files).unwrap();
+        assert_eq!(media.list().unwrap()[0].name, "Fondo de Navidad");
+
         media.remove(id, || {}).unwrap();
         assert!(media.list().unwrap().is_empty());
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);

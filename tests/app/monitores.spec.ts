@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { electron, RUST_EXE } from './programa';
 
@@ -75,13 +78,34 @@ test('con dos monitores la salida va a pantalla completa en el que no es el prin
   await app.close();
 });
 
-test('en Rust, la salida ocupa entero el monitor que no es el principal', async () => {
+test('en Rust, la salida ocupa entero el monitor que no es el principal, y se abre sola solo si se pide', async () => {
   test.skip(!RUST_EXE, 'Es para la versión en Rust');
-  const env = { ...process.env } as Record<string, string>;
+  const folder = mkdtempSync(join(tmpdir(), 'cef-monitores-'));
+  const env = { ...process.env, CEF_USER_DATA: folder } as Record<string, string>;
   delete env.CEF_OUTPUT;
-  const app = await electron.launch({ args: ['.'], env });
+  let app = await electron.launch({ args: ['.'], env });
   try {
-    const operator = await app.firstWindow();
+    let operator = await app.firstWindow();
+    // Apagada de fábrica; lo elegido queda al cerrar.
+    const alone = () => operator.locator('#salida-sola');
+    await expect(operator.locator('#btn-salida')).toHaveText('Abrir salida');
+    await operator.waitForTimeout(1500);
+    expect(app.windows()).toHaveLength(1);
+    await operator.locator('#tab-configuracion').click();
+    await expect(alone()).not.toBeChecked();
+    await alone().check();
+    await expect(alone()).toBeChecked();
+    const saved = () =>
+      operator.evaluate(() => (window as any).__TAURI__.core.invoke('call', { method: 'output.auto', args: [] }));
+    await expect.poll(saved).toBe('true');
+    await expect(alone()).toBeChecked();
+    await app.close();
+    app = await electron.launch({ args: ['.'], env });
+    // La salida a veces carga primero.
+    const isConsole = (page: { url(): string }) => page.url().includes('operator');
+    await expect.poll(() => app.windows().some(isConsole)).toBe(true);
+    operator = app.windows().find(isConsole)!;
+    await expect(alone()).toBeChecked();
     test.skip(!(await operator.evaluate(() => (screen as any).isExtended)), 'Hace falta un segundo monitor');
     await expect.poll(() => app.windows().length).toBe(2);
     const find = (name: string) => app.windows().find((w) => w.url().includes(name))!;
@@ -99,5 +123,6 @@ test('en Rust, la salida ocupa entero el monitor que no es el principal', async 
     expect((await place('operator')).primary).toBe(true);
   } finally {
     await app.close();
+    rmSync(folder, { recursive: true, force: true });
   }
 });

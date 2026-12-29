@@ -17,23 +17,26 @@ const FLEX = 'display: block; display: -webkit-box; display: -webkit-flex; displ
 const COLUMN = '-webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;';
 const ROW = '-webkit-box-orient: horizontal; -webkit-flex-direction: row; flex-direction: row;';
 
+// Lo que tarda en pasar de una cosa a otra, y lo que se espera a que cargue una foto o un video.
+const FADE_MS = 400;
+const LOAD_MS = 1500;
+
 const STYLES = `
 .cef-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #000; color: #fff; }
-.cef-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; -webkit-transition: opacity 0.25s ease; transition: opacity 0.25s ease; }
+.cef-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; -webkit-transition: opacity ${FADE_MS}ms ease; transition: opacity ${FADE_MS}ms ease; }
 .cef-layer.cef-on { opacity: 1; }
 .cef-fill { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
-.cef-media { background: #000; }
-.cef-media .cef-fill { object-fit: contain; }
+.cef-media, .cef-old-media { background: #000; }
+.cef-media .cef-fill, .cef-old-media .cef-fill { object-fit: contain; }
 .cef-wallpaper { ${FLEX} ${CENTER} background: #05070d; }
 .cef-logo { width: 46em; height: 20.7em; color: #fff; }
 .cef-logo svg { display: block; width: 100%; height: 100%; }
-.cef-text { ${FLEX} ${COLUMN} ${CENTER} -webkit-box-sizing: border-box; box-sizing: border-box; text-align: center; }
-.cef-body, .cef-title { -webkit-flex-shrink: 0; flex-shrink: 0; }
-.cef-body { margin: 0; max-width: 100%; white-space: pre-line; overflow-wrap: break-word; word-wrap: break-word; }
-.cef-shadow .cef-body { text-shadow: 0 0.035em 0.14em rgba(0, 0, 0, 0.6); }
-.cef-title { margin: 0; font-weight: 600; }
-.cef-timer { display: none; ${COLUMN} ${CENTER} opacity: 1; text-align: center; font-variant-numeric: tabular-nums; }
-.cef-timer.cef-on { ${FLEX} }
+.cef-text, .cef-old-text { ${FLEX} ${COLUMN} ${CENTER} -webkit-box-sizing: border-box; box-sizing: border-box; text-align: center; }
+.cef-body, .cef-title, .cef-old-body, .cef-old-title { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.cef-body, .cef-old-body { margin: 0; max-width: 100%; white-space: pre-line; overflow-wrap: break-word; word-wrap: break-word; }
+.cef-shadow .cef-body, .cef-shadow .cef-old-body { text-shadow: 0 0.035em 0.14em rgba(0, 0, 0, 0.6); }
+.cef-title, .cef-old-title { margin: 0; font-weight: 600; }
+.cef-timer { ${FLEX} ${COLUMN} ${CENTER} text-align: center; font-variant-numeric: tabular-nums; }
 .cef-timer-label { margin-bottom: 0.3125em; font-size: 3.2em; font-weight: 600; }
 .cef-timer-time { font-size: 17em; font-weight: 700; line-height: 1; }
 .cef-timer-done .cef-timer-time { font-size: 8em; line-height: 1.2; padding: 0 0.625em; }
@@ -60,21 +63,24 @@ function layer(stage: HTMLElement, className: string) {
   return element;
 }
 
-// Pone una foto o un video en la capa. Si ya está el mismo archivo no lo toca: reiniciar el
-// video de fondo entre diapositivas se vería como un salto.
-function showFile(host: HTMLElement, file: SlideMedia | null, audio: boolean, playback: boolean, sent = 0) {
+// Una capa que muestra un archivo, o el fondo. `held` es lo anterior, que queda debajo hasta que lo nuevo
+// cargó y terminó de aparecer.
+type FileLayer = { element: HTMLElement; held: HTMLElement | null; loading: boolean; visible: boolean };
+
+// Si ya está el mismo archivo no se toca: reiniciar el video de fondo entre diapositivas se vería como
+// un salto.
+function isShowing(host: HTMLElement, file: SlideMedia | null, sent = 0) {
   const current = host.firstElementChild as HTMLElement | null;
   // La excepción: un video que ya terminó vuelve a empezar si se lo manda de nuevo.
   const resent = current?.getAttribute('data-sent') !== String(sent);
   current?.setAttribute('data-sent', String(sent));
-  if (current?.getAttribute('data-url') === file?.url && !(resent && (current as HTMLVideoElement | null)?.ended)) {
-    if (file?.kind === 'video') (current as HTMLVideoElement).loop = file.loop;
-    return;
-  }
-  if (current?.tagName === 'VIDEO') (current as HTMLVideoElement).pause?.();
-  host.textContent = '';
-  if (!file) return;
+  if (current?.getAttribute('data-url') !== file?.url) return false;
+  if (resent && (current as HTMLVideoElement | null)?.ended) return false;
+  if (file?.kind === 'video') (current as HTMLVideoElement).loop = file.loop;
+  return true;
+}
 
+function createFile(file: SlideMedia, fit: 'contain' | 'cover', audio: boolean, playback: boolean, sent = 0) {
   // En una vista de la consola alcanza con la miniatura: decodificar el archivo acá le quitaría
   // recursos al proyector.
   const still = !playback && file.thumb;
@@ -85,18 +91,17 @@ function showFile(host: HTMLElement, file: SlideMedia | null, audio: boolean, pl
       const picture = document.createElement('div');
       picture.className = 'cef-fill';
       picture.setAttribute('data-url', file.url);
+      picture.setAttribute('data-image', url);
       picture.style.background = `url("${url}") no-repeat center`;
-      picture.style.backgroundSize = host.className.indexOf('cef-media') >= 0 ? 'contain' : 'cover';
-      host.appendChild(picture);
-      return;
+      picture.style.backgroundSize = fit;
+      return picture;
     }
     const image = document.createElement('img');
     image.className = 'cef-fill';
     image.setAttribute('data-url', file.url);
     image.decoding = 'async';
     image.src = url;
-    host.appendChild(image);
-    return;
+    return image;
   }
   const video = document.createElement('video');
   video.className = 'cef-fill';
@@ -106,13 +111,120 @@ function showFile(host: HTMLElement, file: SlideMedia | null, audio: boolean, pl
   video.loop = file.loop;
   video.muted = !audio;
   video.playsInline = true;
-  host.appendChild(video);
-  if (!playback) return;
+  return video;
+}
+
+function play(video: HTMLVideoElement) {
   // En los navegadores viejos play() no devuelve nada, y los que no saben de video ni siquiera lo tienen.
   video.play?.()?.catch(() => {
     // Si el navegador bloquea el audio, se reproduce sin sonido.
     video.muted = true;
     video.play()?.catch(() => {});
+  });
+}
+
+// Avisa cuando el archivo ya se puede ver. Si no carga, a los LOAD_MS se sigue igual.
+function whenReady(content: HTMLElement | null, done: () => void) {
+  let file = content;
+  const fill = content?.getAttribute('data-image');
+  if (fill) {
+    // Un fondo no avisa cuando cargó: se le pregunta a una foto suelta con la misma dirección.
+    file = document.createElement('img');
+    (file as HTMLImageElement).src = fill;
+  }
+  const image = file as HTMLImageElement | null;
+  const video = file as HTMLVideoElement | null;
+  if (!file || (file.tagName === 'IMG' && image?.complete) || (video?.readyState ?? 0) >= 2) {
+    done();
+    return;
+  }
+  let isDone = false;
+  const once = () => {
+    if (!isDone) done();
+    isDone = true;
+  };
+  for (const event of ['load', 'loadeddata', 'error']) file.addEventListener(event, once);
+  setTimeout(once, LOAD_MS);
+}
+
+// Un video que se va queda quieto en su último cuadro: muchas teles no pueden con dos a la vez, y su
+// sonido tiene que cortarse ya.
+function freeze(host: HTMLElement) {
+  const video = host.getElementsByTagName('video')[0];
+  if (!video) return;
+  video.pause?.();
+  const picture = document.createElement('canvas');
+  picture.className = 'cef-fill';
+  // Se encaja a mano: una tele que no conoce object-fit lo estiraría.
+  const { clientWidth, clientHeight } = host;
+  picture.width = clientWidth;
+  picture.height = clientHeight;
+  const ratios = [clientWidth / video.videoWidth, clientHeight / video.videoHeight];
+  const scale = host.className.indexOf('cef-media') < 0 ? Math.max(...ratios) : Math.min(...ratios);
+  const width = video.videoWidth * scale;
+  const height = video.videoHeight * scale;
+  try {
+    picture.getContext('2d')!.drawImage(video, (clientWidth - width) / 2, (clientHeight - height) / 2, width, height);
+    host.replaceChild(picture, video);
+  } catch {
+    host.removeChild(video);
+  }
+}
+
+// Una copia toma el lugar de la capa, todavía sin verse, y la de antes queda justo debajo. La vieja
+// cambia de nombres: "la" capa de texto o de medios es siempre la nueva.
+function replaceLayer(old: HTMLElement, withContent: boolean) {
+  const fresh = old.cloneNode(withContent) as HTMLElement;
+  toggle(fresh, 'cef-on', false);
+  const parts = [old, ...Array.prototype.slice.call(old.children)] as HTMLElement[];
+  for (const part of parts)
+    part.className = part.className.replace(/cef-(text|body|title|media|background)/g, 'cef-old-$1');
+  toggle(old, 'cef-old', true);
+  old.parentNode!.insertBefore(fresh, old.nextSibling);
+  settle(fresh);
+  return fresh;
+}
+
+// Medir obliga al navegador a aplicar lo hecho hasta acá: sin eso no hay transición.
+const settle = (element: HTMLElement) => element.offsetWidth;
+
+function removeLater(old: HTMLElement) {
+  // Un poco después: si se fuera antes de que lo nuevo tape del todo, se vería un parpadeo.
+  setTimeout(() => old.parentNode?.removeChild(old), FADE_MS + 50);
+}
+
+function fadeOut(old: HTMLElement) {
+  toggle(old, 'cef-on', false);
+  removeLater(old);
+}
+
+// Cambia lo que muestra la capa. Si se estaba viendo, lo nuevo aparece encima de lo anterior.
+function change(layer: FileLayer, content: HTMLElement | null) {
+  const old = layer.element;
+  freeze(old);
+  if (old.className.split(' ').indexOf('cef-on') >= 0) {
+    if (layer.held) removeLater(layer.held);
+    layer.held = old;
+    layer.element = replaceLayer(old, false);
+  } else {
+    old.textContent = '';
+  }
+  const { element } = layer;
+  if (content) element.appendChild(content);
+  if (!layer.visible) {
+    layer.loading = false;
+    if (layer.held) fadeOut(layer.held);
+    layer.held = null;
+    return;
+  }
+  layer.loading = true;
+  whenReady(content, () => {
+    // Mientras cargaba pudo llegar otro cambio: se ocupa ese.
+    if (layer.element !== element || element.firstChild !== content || !layer.loading) return;
+    layer.loading = false;
+    toggle(element, 'cef-on', layer.visible);
+    if (layer.held) removeLater(layer.held);
+    layer.held = null;
   });
 }
 
@@ -187,15 +299,21 @@ export function createRenderer(
   }
   toggle(stage, 'cef-stage', true);
 
-  const background = layer(stage, 'cef-background');
-  const text = layer(stage, 'cef-text');
-  const body = document.createElement('p');
-  const title = document.createElement('p');
+  const fileLayer = (className: string): FileLayer => ({
+    element: layer(stage, className),
+    held: null,
+    loading: false,
+    visible: false,
+  });
+  const background = fileLayer('cef-background');
+  let text: HTMLElement = layer(stage, 'cef-text');
+  let body = document.createElement('p');
+  let title = document.createElement('p');
   body.className = 'cef-body';
   title.className = 'cef-title';
   text.appendChild(body);
   text.appendChild(title);
-  const media = layer(stage, 'cef-media');
+  const media = fileLayer('cef-media');
   const timer = layer(stage, 'cef-timer');
   const timerLabel = document.createElement('div');
   const timerTime = document.createElement('div');
@@ -218,6 +336,10 @@ export function createRenderer(
   let applied = DEFAULT_THEME;
   let ticker: ReturnType<typeof setInterval> | undefined;
   let fitted = '';
+  // Lo que se está viendo, para fundir solo cuando cambia.
+  let shownText = '';
+  let shownBackground = '';
+  let shownTimer = '';
   // El margen es una fracción de la pantalla: el mismo 5 % en una tele chica que en una grande.
   let margin = DEFAULT_THEME.margin;
 
@@ -268,7 +390,16 @@ export function createRenderer(
 
   function showTimer(run: TimerRun | undefined, layout: TimerLayout | undefined, visible: boolean, look: Theme) {
     clearInterval(ticker);
-    toggle(timer, 'cef-on', !!run && visible);
+    const key = run && visible ? `${run.id} ${layout}` : '';
+    if (key && key !== shownTimer) {
+      // También el mismo en otro lugar: aparece de a poco en vez de saltar.
+      timer.style.webkitTransition = timer.style.transition = 'none';
+      toggle(timer, 'cef-on', false);
+      settle(timer);
+      timer.style.webkitTransition = timer.style.transition = '';
+    }
+    shownTimer = key;
+    toggle(timer, 'cef-on', !!key);
     if (!run || !visible) return;
     const full = layout === 'full';
     toggle(timer, 'cef-timer-corner', !full);
@@ -287,34 +418,58 @@ export function createRenderer(
     ticker = setInterval(tick, 250);
   }
 
-  return function render({ slide, mode, slideRev, timers = [], shownTimer = null }: RenderState) {
+  return function render({ slide, mode, slideRev, timers = [], shownTimer: chosenTimer = null }: RenderState) {
     theme = slide?.theme ?? (slide ? DEFAULT_THEME : theme);
-    const run = timers.filter((item) => item.id === shownTimer?.id)[0];
+    const run = timers.filter((item) => item.id === chosenTimer?.id)[0];
     // A pantalla completa el temporizador reemplaza lo proyectado, con su propio estilo.
-    const timerFull = !!run && shownTimer?.layout === 'full';
+    const timerFull = !!run && chosenTimer?.layout === 'full';
     const look = (timerFull && run?.theme) || theme;
     applied = look;
-    applyTheme(look, { background, text, body, title });
+    const live = mode === 'live';
+    const hasMedia = !!slide?.media;
+
+    // Lo que se va conserva su estilo: se separa antes de aplicar el nuevo.
+    const words = live && slide && !hasMedia && !timerFull ? JSON.stringify([slide.body, slide.title]) : '';
+    if (shownText && words !== shownText) {
+      const old = text;
+      text = replaceLayer(old, true);
+      [body, title] = Array.prototype.slice.call(text.children) as HTMLParagraphElement[];
+      fadeOut(old);
+    }
+    shownText = words;
+
+    const bg = look.background;
+    // El video de fondo no lleva sonido: el audio es de lo que se proyecta.
+    const backgroundFile = bg.kind === 'css' ? null : { kind: bg.kind, url: bg.url, thumb: bg.thumb, loop: true };
+    const backgroundKey = bg.kind === 'css' ? bg.value : bg.url;
+    background.visible = live || mode === 'background';
+    if (backgroundKey !== shownBackground) {
+      shownBackground = backgroundKey;
+      const file = backgroundFile && createFile(backgroundFile, 'cover', false, playback);
+      change(background, file);
+      if (file?.tagName === 'VIDEO' && playback) play(file as HTMLVideoElement);
+    }
+    applyTheme(look, { background: background.element, text, body, title });
     if ((look.margin ?? DEFAULT_THEME.margin) !== margin) {
       margin = look.margin ?? DEFAULT_THEME.margin;
       measure();
     }
-    const bg = look.background;
-    // El video de fondo no lleva sonido: el audio es de lo que se proyecta.
-    const backgroundFile = bg.kind === 'css' ? null : { kind: bg.kind, url: bg.url, thumb: bg.thumb, loop: true };
-    showFile(background, backgroundFile, false, playback);
-
-    const hasMedia = !!slide?.media;
     body.textContent = slide?.body ?? '';
     title.textContent = slide?.title ?? '';
     const sound = typeof audio === 'function' ? audio() : audio;
-    showFile(media, mode === 'live' && !timerFull ? (slide?.media ?? null) : null, sound, playback, slideRev);
-    showTimer(run, shownTimer?.layout, mode === 'live', look);
+    const mediaFile = live && !timerFull ? (slide?.media ?? null) : null;
+    media.visible = !!mediaFile;
+    if (!isShowing(media.element, mediaFile, slideRev)) {
+      const file = mediaFile && createFile(mediaFile, 'contain', sound, playback, slideRev);
+      change(media, file);
+      if (file?.tagName === 'VIDEO' && playback) play(file as HTMLVideoElement);
+    }
+    showTimer(run, chosenTimer?.layout, live, look);
     fitText();
 
-    toggle(background, 'cef-on', mode === 'live' || mode === 'background');
-    toggle(text, 'cef-on', mode === 'live' && !!slide && !hasMedia && !timerFull);
-    toggle(media, 'cef-on', mode === 'live' && hasMedia && !timerFull);
+    toggle(background.element, 'cef-on', background.visible && !background.loading);
+    toggle(text, 'cef-on', !!words);
+    toggle(media.element, 'cef-on', media.visible && !media.loading);
     toggle(wallpaper, 'cef-on', mode === 'wallpaper');
     toggle(black, 'cef-on', mode === 'black');
   };

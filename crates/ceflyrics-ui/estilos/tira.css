@@ -1,0 +1,98 @@
+.film.s-tira {
+  display: flex;
+  grid-area: 3 / 2 / 4 / 3;
+  gap: 10px;
+  min-width: 0;
+  /* Vacía mide lo mismo: la pantalla no salta al elegir la primera. */
+  min-height: calc(var(--fw) * 0.5625 + 44px);
+  padding: 4px 4px 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.film[hidden].s-tira {
+  display: none;
+}
+
+.empty.s-tira {
+  align-self: center;
+  margin: 0 auto;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.frame.s-tira {
+  display: grid;
+  flex: none;
+  grid-template-columns: 100%;
+  gap: 4px;
+  width: var(--fw);
+  padding: 0;
+  font-size: 13.5px;
+  text-align: left;
+  background: none;
+  border: 0;
+  /* Un capítulo largo no dibuja lo que no se ve. */
+  content-visibility: auto;
+  contain-intrinsic-size: var(--fw) calc(var(--fw) * 0.5625 + 24px);
+  overflow: visible;
+}
+
+.frame.s-tira:hover:enabled {
+  background: none;
+}
+
+.mini.s-tira {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border-radius: 8px;
+  container-type: inline-size;
+}
+
+.mini.s-tira img:where(.s-tira) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.words.s-tira {
+  position: relative;
+  max-width: 90cqw;
+  max-height: 92%;
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+
+.shadow.s-tira .words:where(.s-tira) {
+  text-shadow: 0 0.25cqw 0.9cqw rgb(0 0 0 / 0.65);
+}
+
+.caption.s-tira {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Por dentro: lo que sale de la ficha se recorta. */
+.frame:is(.chosen, .on-air).s-tira .mini:where(.s-tira)::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border: 3px solid var(--accent);
+  border-radius: inherit;
+}
+
+.frame.on-air.s-tira .mini:where(.s-tira)::after {
+  border-color: var(--live);
+}

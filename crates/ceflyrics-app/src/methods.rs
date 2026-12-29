@@ -10,7 +10,7 @@ use ceflyrics_core::state::Action;
 use ceflyrics_core::timers::{ShownTimer, TimerLayout, TimerRun, create_timer_run, remaining_ms};
 use ceflyrics_store::bible::BibleService;
 use ceflyrics_store::bible_import::{BIBLE_EXTENSIONS, BibleImporter};
-use ceflyrics_store::settings::write_setting_owned;
+use ceflyrics_store::settings::{read_setting_value, write_setting, write_setting_owned};
 use ceflyrics_store::shortcuts::ShortcutService;
 use ceflyrics_store::song_import::{SONG_EXTENSIONS, SongImporter};
 use ceflyrics_store::songs::SongService;
@@ -51,6 +51,8 @@ pub const PHONE_METHODS: &[&str] = &[
     "themes.assignment",
     "keys.list",
 ];
+
+const LAYOUT_KEY: &str = "console.layout";
 
 fn ok(value: impl Serialize) -> Answer {
     serde_json::to_value(value).map_err(text)
@@ -93,6 +95,10 @@ impl App {
             "state.get" => ok(self.on_air()),
             "output.info" => ok(windows::output_info(self)),
             "output.toggle" => ok(windows::toggle_output(self)),
+            "output.auto" => ok(windows::opens_alone(self)),
+            "output.auto-save" => {
+                ok(write_setting_owned(&self.db(), windows::AUTO_OUTPUT_KEY, &arg::<bool>(args, 0)?).map_err(text)?)
+            }
 
             "bible.list" => ok(BibleService::new(&self.db()).list().map_err(text)?),
             "bible.books" => ok(BibleService::new(&self.db()).books(&arg::<String>(args, 0)?).map_err(text)?),
@@ -137,6 +143,12 @@ impl App {
             "media.add" => {
                 let files = self.pick_files("Agregar fotos y videos", "Fotos y videos", MEDIA_EXTENSIONS)?;
                 ok(self.add_files(&files)?)
+            }
+            "media.rename" => {
+                let name = self.media(&self.open_db()?).rename(id(args)?, &arg::<String>(args, 1)?).map_err(text)?;
+                self.changed("media");
+                self.changed("shortcuts");
+                ok(name)
             }
             "media.remove" => {
                 let id = id(args)?;
@@ -203,6 +215,17 @@ impl App {
                 self.lan().notify_list("keys");
                 ok(buttons)
             }
+
+            // Los tamaños de la consola. Van a la base: lo del navegador se pierde si se cierra enseguida.
+            "layout.get" => ok(read_setting_value(&self.db(), LAYOUT_KEY).map_err(text)?),
+            "layout.save" => {
+                let layout = args.first().filter(|layout| layout.is_object()).ok_or("Falta el diseño")?;
+                write_setting(&self.db(), LAYOUT_KEY, layout).map_err(text)?;
+                ok(())
+            }
+
+            "startup.get" => ok(crate::startup::is_on()),
+            "startup.set" => ok(crate::startup::set(arg(args, 0)?)?),
 
             "data.export" => {
                 let name = format!("CEFLYRICS-datos-{}.ceflyrics", chrono::Local::now().format("%Y-%m-%d"));

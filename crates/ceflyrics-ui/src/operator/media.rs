@@ -1,5 +1,7 @@
 use ceflyrics_core::api::{MediaAddResult, MediaItem};
+use ceflyrics_core::media::kind_for_extension;
 use ceflyrics_core::state::MediaKind;
+use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::{Value, json};
@@ -23,7 +25,17 @@ pub fn MediaPanel() -> impl IntoView {
     let repeat = RwSignal::new(true);
     let confirm_delete = RwSignal::new(false);
     let message = RwSignal::new(String::new());
+    // El nombre que se está escribiendo.
+    let new_name = RwSignal::new(None::<String>);
+    let name_box = NodeRef::<html::Input>::new();
+    Effect::new(move |_| {
+        if let Some(input) = name_box.get() {
+            let _ = input.focus();
+            input.select();
+        }
+    });
     let clear = move || {
+        new_name.set(None);
         selected.set(None);
         confirm_delete.set(false);
     };
@@ -71,6 +83,36 @@ pub fn MediaPanel() -> impl IntoView {
         });
     };
 
+    // Sin la extensión: no le dice nada a nadie, y en la barra ocupa lugar.
+    let start_rename = move |id: i64| {
+        let name = items.with_untracked(|items| items.iter().find(|item| item.id == id).map(|item| item.name.clone()));
+        new_name.set(name.map(|name| match name.rsplit_once('.') {
+            Some((stem, ext)) if kind_for_extension(&ext.to_lowercase()).is_some() => stem.to_string(),
+            _ => name,
+        }));
+    };
+    let rename = move |id: i64| {
+        let Some(name) = new_name.get_untracked() else { return };
+        spawn_local(async move {
+            match call::<String>("media.rename", json!([id, name])).await {
+                Ok(name) => {
+                    new_name.set(None);
+                    message.set(String::new());
+                    // La vista previa también muestra el nombre.
+                    let item = items.with_untracked(|items| items.iter().find(|item| item.id == id).cloned());
+                    let key = Some(format!("media:{id}"));
+                    let shown =
+                        console.preview.with_untracked(|preview| preview.as_ref().is_some_and(|it| it.key == key));
+                    if let Some(item) = item.filter(|_| shown) {
+                        console.show_preview(to_item(&MediaItem { name, ..item }));
+                    }
+                }
+                Err(error) => message.set(error),
+            }
+        });
+    };
+    let is_renaming = Memo::new(move |_| new_name.with(Option::is_some));
+
     let filters = FILTERS
         .iter()
         .map(|&(kind, label)| {
@@ -79,6 +121,28 @@ pub fn MediaPanel() -> impl IntoView {
         .collect_view();
     let tools = move || {
         selected.get().map(|id| {
+            // Sin Esc para cancelar: es la tecla que quita lo que está al aire.
+            if is_renaming.get() {
+                return v! {
+                    <input
+                        id="medio-nombre"
+                        type="text"
+                        maxlength="120"
+                        aria-label="Nombre del archivo"
+                        node_ref=name_box
+                        prop:value=move || new_name.get().unwrap_or_default()
+                        on:input:target=move |event| new_name.set(Some(event.target().value()))
+                        on:keydown=move |event| {
+                            if event.key() == "Enter" {
+                                rename(id);
+                            }
+                        }
+                    />
+                    <button id="medio-nombre-guardar" class="primary" on:click=move |_| rename(id)>"Guardar"</button>
+                    <button on:click=move |_| new_name.set(None)>"Cancelar"</button>
+                }
+                .into_any();
+            }
             let reference = StoredValue::new(format!("media:{id}"));
             let is_saved = move || reference.with_value(|reference| console.is_saved(reference));
             v! {
@@ -89,6 +153,7 @@ pub fn MediaPanel() -> impl IntoView {
                 >
                     {move || if is_saved() { "★ En atajos" } else { "☆ Atajo" }}
                 </button>
+                <button id="medio-renombrar" on:click=move |_| start_rename(id)>"Renombrar"</button>
                 {move || {
                     if confirm_delete.get() {
                         v! {
@@ -101,6 +166,7 @@ pub fn MediaPanel() -> impl IntoView {
                     }
                 }}
             }
+            .into_any()
         })
     };
     let grid = move || {
@@ -138,8 +204,8 @@ pub fn MediaPanel() -> impl IntoView {
                         class:on-air=move || console.is_on_air(&key)
                         title=item.name.clone()
                         on:click=move |_| {
+                            clear();
                             selected.set(Some(id));
-                            confirm_delete.set(false);
                             console.show_preview(to_item(&one));
                         }
                         on:dblclick=move |_| console.send_to_air(to_item(&two))

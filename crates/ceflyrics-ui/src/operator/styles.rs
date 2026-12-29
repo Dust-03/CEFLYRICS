@@ -6,7 +6,7 @@ use leptos::task::spawn_local;
 use serde_json::{Value, json};
 
 use super::{Console, REMOVE_FAILED, Tab};
-use crate::bridge::call;
+use crate::bridge::{self, call};
 use crate::common::{Screen, Thumb, showing};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-estilos", $($t)* } }; }
@@ -71,10 +71,11 @@ pub fn StylesPanel() -> impl IntoView {
         if bible { ThemeAssignment { bible: id, ..now } } else { ThemeAssignment { song: id, ..now } }
     };
     let assign_now = move |bible: bool, id: String| {
-        spawn_local(async move {
-            let _ = call::<Value>("themes.assign", json!([assign(bible, id)])).await;
-            console.load_library();
-        });
+        // Ya, sin esperar la respuesta: lo que se mande al aire enseguida tiene que salir con este estilo.
+        let chosen = assign(bible, id);
+        bridge::set_now(assignment, chosen.clone());
+        bridge::send("themes.assign", json!([chosen]));
+        console.load_library();
     };
     let save = move |_| {
         let Some(theme) = draft.get_untracked() else { return };

@@ -105,7 +105,8 @@ fn is_single_chapter(book: u8) -> bool {
     matches!(book, 31 | 57 | 63 | 64 | 65)
 }
 
-fn fold(text: &str) -> String {
+/// Sin acentos y en minúsculas, para comparar.
+pub fn fold(text: &str) -> String {
     text.nfd().filter(|ch| !matches!(*ch as u32, 0x0300..=0x036f)).collect::<String>().to_lowercase()
 }
 

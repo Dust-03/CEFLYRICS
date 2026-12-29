@@ -1,129 +1,114 @@
-/* El menú sube hasta arriba; la barra de atajos queda a su derecha, sobre el trabajo. */
+/* La pantalla al aire usa todo lo que dejan las demás partes; los agarres viven en los espacios. */
 .shell.s-app {
-  display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100%;
-}
-
-.app.s-app {
-  display: contents;
-}
-
-.menu.s-app {
-  display: grid;
-  grid-template-rows: auto repeat(8, auto) 1fr;
-  gap: 4px;
-  padding: 10px 8px;
-  grid-row: 1 / 3;
-  grid-column: 1;
-  min-height: 0;
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-}
-
-/* Con máscara, el logo toma el color del tema. */
-.logo.s-app {
-  justify-self: center;
-  width: 58px;
-  height: 58px;
-  margin: 2px 0 8px;
-  /* Sin barra arriba del menú, la ventana se arrastra desde el logo. */
-  background: var(--text);
-  mask: url('./logo-cef.svg') center / contain no-repeat;
-}
-
-.logo.s-app span:where(.s-app) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.menu.s-app button:where(.s-app) {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 9px 2px;
-  font-size: 12px;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
-}
-
-.menu.s-app button:where(.s-app):hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.menu.s-app button:where(.s-app) {
   position: relative;
-}
-
-.menu.s-app button.active:where(.s-app) {
-  font-weight: 650;
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.menu.s-app button.active:where(.s-app) svg {
-  color: var(--accent);
-}
-
-.menu.s-app button.active:where(.s-app)::before {
-  content: '';
-  position: absolute;
-  inset: 8px auto 8px -8px;
-  width: 3px;
-  background: var(--accent);
-  border-radius: 0 3px 3px 0;
-}
-
-.menu.s-app .theme:where(.s-app) {
-  align-self: end;
-  font-size: 17px;
-}
-
-main.s-app {
-  grid-row: 2;
-  grid-column: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 12px;
+  grid-template: auto minmax(0, 1fr) auto auto / auto minmax(0, 1fr) var(--sw);
+  gap: 12px 18px;
+  height: 100%;
+  padding: 0 16px 12px;
+  overflow: hidden;
+  background: var(--bg);
+  transition: background-color 0.6s;
+}
+
+.shell.dragging.s-app {
+  user-select: none;
+  transition: none;
+}
+
+[hidden].s-app {
+  display: none !important;
+}
+
+/* La foto o el video que está al aire, desenfocada, tiñe la sala. */
+.glow.s-app {
+  position: absolute;
+  inset: -80px;
+  z-index: 0;
+  width: calc(100% + 160px);
+  height: calc(100% + 160px);
+  object-fit: cover;
+  filter: blur(70px) brightness(0.42);
+  pointer-events: none;
+  animation: s-app-glow-in 0.6s ease-out;
+}
+
+:root[data-theme='light'] .glow.s-app {
+  filter: blur(70px) brightness(1.1);
+  opacity: 0.35;
+}
+
+@keyframes s-app-glow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.shell.s-app > :not(.glow) {
+  position: relative;
+  z-index: 1;
+}
+
+.drawer.s-app {
+  display: flex;
+  grid-area: 2 / 1 / 4 / 2;
+  flex-direction: column;
+  width: var(--pw);
   min-height: 0;
-  padding: 12px;
+  padding: 12px 14px 14px;
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: var(--radius-lg);
+  container: panel / inline-size;
 }
 
-main.wide.s-app {
-  grid-template-columns: minmax(0, 1fr);
+/* Transmisión y Configuración: solo el panel, en toda la ventana. */
+.shell.whole.s-app .drawer:where(.s-app) {
+  grid-area: 2 / 1 / 4 / 4;
+  width: auto;
 }
 
-main.wide.s-app aside:where(.s-app) {
+.shell.whole.s-app > :is(.stage, aside, .film, .grip) {
   display: none;
 }
 
-.card.s-app {
-  display: grid;
-  align-content: start;
+.drawer-head.s-app {
+  display: flex;
+  flex: none;
+  align-items: center;
   gap: 8px;
-  padding: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  height: 36px;
+  margin-bottom: 8px;
+}
+
+.drawer-head.s-app h2:where(.s-app) {
+  margin-right: auto;
+  padding-left: 4px;
+}
+
+.quiet.s-app {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  font-size: 14px;
+  color: var(--muted);
+  background: transparent;
+}
+
+.quiet.s-app svg {
+  width: 17px;
+  height: 17px;
 }
 
 .work.s-app {
-  align-content: stretch;
+  flex: 1;
   min-height: 0;
 }
 
 .pane.s-app {
+  height: 100%;
   min-height: 0;
-}
-
-.pane[hidden].s-app {
-  display: none;
 }
 
 .pane.s-app:not([hidden]) {
@@ -137,147 +122,110 @@ main.wide.s-app aside:where(.s-app) {
   }
 }
 
-/* Configuración: un índice a la izquierda que se lee como tal, y la sección elegida a la derecha. */
-.settings.s-app {
+.stage.s-app {
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
-  gap: 18px;
-}
-
-.settings-nav.s-app {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  grid-area: 2 / 2 / 3 / 3;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
   min-height: 0;
-  padding-right: 14px;
-  border-right: 1px solid var(--line);
+  container-type: size;
 }
 
-.settings-nav.s-app h2:where(.s-app) {
-  margin: 2px 0 10px 10px;
-  font-size: 18px;
+.stage.s-app .monitor:where(.s-app) {
+  width: min(100%, calc((100cqh - 40px) * (var(--forma))));
 }
 
-.settings-nav.s-app button:where(.s-app) {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  padding: 10px 10px 10px 8px;
-  text-align: left;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-.settings-nav.s-app button:where(.s-app):hover:enabled {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.settings-nav.s-app button.active:where(.s-app) {
-  color: var(--text);
-  background: var(--surface-2);
-  border-left-color: var(--accent);
-}
-
-.settings-nav.s-app button.active:where(.s-app) svg {
-  color: var(--accent);
-}
-
-.settings-nav.s-app strong:where(.s-app) {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.settings-nav.s-app small:where(.s-app) {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--muted);
-  text-align: left;
-}
-
-.settings-nav.s-app .fullscreen:where(.s-app) {
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  margin-top: auto;
-}
-
-.settings-body.s-app {
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.text-pane.s-app {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-}
-
-textarea.s-app {
-  resize: vertical;
-}
-
-aside.s-app {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  min-height: 0;
-  overflow-y: auto;
+.stage.s-app .screen {
+  border-radius: 12px;
+  box-shadow: var(--shadow);
 }
 
 .monitor.s-app {
-  display: grid;
-  gap: 8px;
+  min-width: 0;
 }
 
-/* El marco se enciende verde en la previa y rojo al aire: se ve sin leer nada. */
-.tally.s-app {
-  padding: 3px;
-  border: 2px solid var(--line);
-  border-radius: 11px;
-  transition: border-color 0.2s var(--ease);
+.caption.s-app {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 21px;
+  margin-bottom: 6px;
 }
 
-.tally.lit.s-app {
-  border-color: var(--live);
+.caption.s-app h2:where(.s-app) {
+  flex: none;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
-.tally.preview.lit.s-app {
-  border-color: var(--preview);
+.stage.s-app .caption:where(.s-app) h2:where(.s-app) {
+  font-size: 20px;
+  font-weight: 800;
 }
 
-.take.s-app {
-  padding: 10px;
-  font-size: 15px;
+.caption.s-app span:where(.s-app) {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 h2.on.s-app::before {
   content: '';
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
   vertical-align: 1px;
   background: var(--live);
   border-radius: 50%;
-  animation: s-app-live-pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes s-app-live-pulse {
-  50% {
-    opacity: 0.35;
-  }
+aside.s-app {
+  display: flex;
+  grid-area: 2 / 3 / 4 / 4;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  container: lado / size;
+}
+
+aside.s-app > :where(.s-app) {
+  flex: none;
+}
+
+.take.s-app {
+  min-height: 52px;
+  font-size: 18px;
+  font-weight: 700;
+  border-radius: 26px;
+}
+
+.steps.s-app {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.step.s-app {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 22px;
 }
 
 .modes.s-app {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
   gap: 6px;
 }
 
@@ -286,8 +234,13 @@ h2.on.s-app::before {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 5px 8px;
-  font-size: 13px;
+  min-height: 42px;
+  padding: 0 8px 0 13px;
+}
+
+.modes.s-app .primary:where(.s-app) kbd {
+  color: inherit;
+  background: rgb(128 128 128 / 0.4);
 }
 
 .status.s-app {
@@ -300,7 +253,8 @@ h2.on.s-app::before {
 }
 
 .status.s-app button:where(.s-app) {
-  padding: 4px 10px;
+  flex: none;
+  padding: 6px 10px;
   font-size: 13px;
 }
 
@@ -309,16 +263,17 @@ h2.on.s-app::before {
   font-size: 12px;
 }
 
-small.s-app {
+.version.s-app {
+  font-size: 12px;
   color: var(--muted);
-  text-align: center;
 }
 
 .version.s-app button:where(.s-app) {
   padding: 0;
   font: inherit;
-  color: var(--accent);
+  color: var(--text);
   text-decoration: underline;
+  text-underline-offset: 2px;
   background: none;
 }
 
@@ -339,4 +294,278 @@ small.s-app {
   background: var(--accent);
   border-radius: inherit;
   transition: width 0.3s var(--ease);
+}
+
+@container lado (max-height: 600px) {
+  .take.s-app {
+    min-height: 44px;
+  }
+
+  .step.s-app,
+  .modes.s-app button:where(.s-app) {
+    min-height: 36px;
+  }
+}
+
+@container lado (max-height: 470px) {
+  aside.s-app > :where(.s-app) {
+    margin-bottom: -3px;
+  }
+
+  .take.s-app {
+    min-height: 40px;
+  }
+
+  .modes.s-app {
+    gap: 4px;
+  }
+
+  .step.s-app,
+  .modes.s-app button:where(.s-app) {
+    min-height: 32px;
+    padding-block: 0;
+  }
+}
+
+.grip.s-app {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  border-radius: 6px;
+}
+
+.grip.s-app::after {
+  content: '';
+  width: 4px;
+  height: 46px;
+  background: color-mix(in srgb, var(--text) 50%, transparent);
+  border-radius: 2px;
+  transition: background-color 0.15s;
+}
+
+.grip.s-app:is(:hover, :active, :focus-visible)::after {
+  background: var(--text);
+}
+
+.grip.s-app:focus-visible {
+  outline: 3px solid var(--focus);
+}
+
+.grip-panel.s-app {
+  grid-area: 2 / 1 / 4 / 2;
+  justify-self: end;
+  width: 18px;
+  margin-right: -18px;
+  cursor: col-resize;
+}
+
+.grip-side.s-app {
+  grid-area: 2 / 3 / 4 / 4;
+  justify-self: start;
+  width: 18px;
+  margin-left: -18px;
+  cursor: col-resize;
+}
+
+.grip-film.s-app {
+  grid-area: 3 / 2 / 4 / 3;
+  align-self: start;
+  height: 16px;
+  margin-top: -14px;
+  cursor: row-resize;
+}
+
+.grip-film.s-app::after {
+  width: 46px;
+  height: 4px;
+}
+
+.menu.s-app {
+  display: flex;
+  grid-area: 4 / 1 / 5 / 4;
+  justify-self: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 5px;
+  background: var(--panel);
+  border-radius: 26px;
+}
+
+.menu.s-app button:where(.s-app) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 13px;
+  font-weight: 500;
+  background: transparent;
+  border-radius: 21px;
+}
+
+.menu.s-app button:where(.s-app) svg {
+  width: 20px;
+  height: 20px;
+}
+
+.menu.s-app button:where(.s-app):hover {
+  background: var(--button);
+}
+
+.menu.s-app button.active:where(.s-app) {
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+@media (max-width: 1160px) {
+  .menu.s-app button:where(.s-app) {
+    gap: 5px;
+    padding: 0 8px;
+    font-size: 13.5px;
+  }
+}
+
+.slim.s-app {
+  grid-area: 4 / 1 / 5 / 4;
+  justify-self: center;
+}
+
+.slim.s-app button:where(.s-app) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 14px;
+}
+
+.slim.s-app button:where(.s-app):is(:hover, :focus-visible) {
+  color: var(--text);
+  background: var(--button);
+}
+
+.slim.s-app svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Configuración: con lugar, un índice a la izquierda; si no, arriba. */
+.settings.s-app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+.settings-nav.s-app {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.settings-nav.s-app h2:where(.s-app),
+.settings-nav.s-app small:where(.s-app) {
+  display: none;
+}
+
+.settings-nav.s-app button:where(.s-app) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  text-align: left;
+  color: var(--muted);
+  background: transparent;
+}
+
+.settings-nav.s-app button:where(.s-app) svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.settings-nav.s-app button:where(.s-app):hover:enabled {
+  color: var(--text);
+  background: var(--button);
+}
+
+.settings-nav.s-app button.active:where(.s-app) {
+  color: var(--text);
+  background: var(--button-hover);
+}
+
+.settings-nav.s-app strong:where(.s-app) {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tint.s-app {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tint.s-app input:where(.s-app) {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.settings-body.s-app {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@container panel (min-width: 640px) {
+  .settings.s-app {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .settings-nav.s-app {
+    flex-flow: column;
+    padding-right: 12px;
+    border-right: 1px solid var(--line);
+  }
+
+  .settings-nav.s-app button:where(.s-app) {
+    align-items: start;
+  }
+
+  .settings-nav.s-app small:where(.s-app) {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  .settings-nav.s-app .fullscreen:where(.s-app) {
+    align-items: center;
+    margin-top: auto;
+  }
+}
+
+.text-pane.s-app {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.pane[hidden].s-app {
+  display: none;
+}
+
+textarea.s-app {
+  resize: vertical;
 }

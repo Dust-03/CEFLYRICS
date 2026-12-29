@@ -18,7 +18,7 @@ test('la app abre la consola del operador con el puente seguro', async () => {
   await window.locator('#btn-actualizar').dispatchEvent('click');
   await expect(window.locator('#estado-actualizacion')).toHaveText('Solo se actualiza la app instalada');
   await expect(window.locator('h1.logo')).toHaveCSS('mask-image', /logo-cef|svg/);
-  await expect(window.locator('h1.logo')).toHaveCSS('width', '58px');
+  await expect(window.locator('h1.logo')).toHaveCSS('width', RUST_EXE ? '44px' : '58px');
 
   // El renderer no debe tener acceso a Node.
   const nodeAccess = await window.evaluate(() => typeof (globalThis as any).require);

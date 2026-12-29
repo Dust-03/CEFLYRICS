@@ -1,5 +1,19 @@
 # Cambios
 
+## 2.2.0
+
+- El programa se reescribió por dentro en Rust: el instalador pasa de 159 MB a 42 MB. Canciones, medios, estilos, atajos y celulares vinculados siguen como estaban. Después de actualizar no se puede volver a la 2.1.8 con los mismos datos.
+- Diseño nuevo en la PC: lo que está al aire queda en el centro, y los paneles se agrandan arrastrando la orilla y se ocultan. La tecla M deja solo la pantalla, ← y → pasan las diapositivas y / va al buscador.
+- Diseño nuevo en el celular: la vista previa y lo que está al aire se ven juntos, con los botones siempre a mano.
+- Animación de inicio nueva; con un clic se saltea.
+- Lo proyectado pasa de una cosa a otra fundiendo, en el proyector y en las teles. Negro sigue siendo inmediato.
+- Al elegir un versículo de los atajos se abre su capítulo, y las flechas pasan a los de al lado.
+- Medios: se les puede cambiar el nombre, y así se leen bien en la barra de atajos.
+- El temporizador en marcha se ve en todos los menús, en la PC y en el celular, para sacarlo de la pantalla o detenerlo. Mandar algo al aire saca el que está a pantalla completa, que sigue contando.
+- **La salida ya no se abre sola en el segundo monitor:** tocá Abrir salida, o tildá Segundo monitor en Configuración para que vuelva a abrirse sola.
+- En Configuración, la casilla Abrir con Windows hace que el programa se abra solo al prender la PC.
+- Correcciones en copias, Biblias repetidas, videos convertidos y conexión de los celulares. Si la salida se cae, se recarga sola con lo que está al aire.
+
 ## 2.1.8
 
 - Las teles con navegador viejo ya no deberían quedar con la pantalla en blanco: la página de la tele usa solo lo que esos navegadores entienden, y si no tienen la conexión habitual pregunta seguido qué hay al aire. Si algo falla, la tele muestra qué fue.

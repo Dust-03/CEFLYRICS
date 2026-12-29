@@ -4,17 +4,23 @@
 
 mod app;
 mod methods;
+mod queue;
+mod startup;
 mod updates;
 mod windows;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use app::App;
+use queue::Queue;
 use serde_json::Value;
-use tauri::{Manager, RunEvent, State, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 
 type Shared = Arc<App>;
+
+const QUEUE_LIMIT: Duration = Duration::from_secs(3);
 
 /// Sin instalar, los datos quedan en el proyecto y no en el perfil del usuario.
 fn user_data() -> PathBuf {
@@ -43,9 +49,12 @@ fn resources() -> PathBuf {
 
 // Pedidos de las pantallas. Pueden tardar (diálogos, copias), así que van aparte de la ventana.
 #[tauri::command]
-async fn call(app: State<'_, Shared>, method: String, args: Vec<Value>) -> Result<String, String> {
+async fn call(handle: AppHandle, app: State<'_, Shared>, method: String, args: Vec<Value>) -> Result<String, String> {
     let app = app.inner().clone();
-    let run = move || app.call(&method, &app::from_window(args)).map(|value| app::to_window(&value));
+    let run = move || {
+        handle.state::<Queue>().settle(QUEUE_LIMIT);
+        app.call(&method, &app::from_window(args)).map(|value| app::to_window(&value))
+    };
     tauri::async_runtime::spawn_blocking(run).await.map_err(|error| error.to_string())?
 }
 
@@ -53,6 +62,12 @@ async fn call(app: State<'_, Shared>, method: String, args: Vec<Value>) -> Resul
 #[tauri::command]
 fn dispatch(app: State<'_, Shared>, action: Value) {
     app.dispatch_value(&app::from_window(action));
+}
+
+// Lo que se guarda sin esperar respuesta. En el hilo de la ventana solo se anota, así conserva el orden.
+#[tauri::command]
+fn send(queue: State<'_, Queue>, method: String, args: Vec<Value>) {
+    queue.push(method, app::from_window(args));
 }
 
 #[tauri::command]
@@ -89,7 +104,7 @@ fn main() {
                 tauri::async_runtime::spawn_blocking(move || responder.respond(app.serve_media(&request)));
             },
         )
-        .invoke_handler(tauri::generate_handler![call, dispatch, window_action])
+        .invoke_handler(tauri::generate_handler![call, send, dispatch, window_action])
         .setup(move |tauri_app| {
             let file = user_data.join("ceflyrics.db");
             let app = App::open(tauri_app.handle(), user_data, resources()).unwrap_or_else(|error| {
@@ -101,6 +116,12 @@ fn main() {
                 std::process::exit(1)
             });
             tauri_app.manage(app.clone());
+            let worker = app.clone();
+            tauri_app.manage(Queue::start(move |method, args| {
+                if let Err(error) = worker.call(method, args) {
+                    eprintln!("{method}: {error}");
+                }
+            }));
             app.start();
             windows::create_operator(&app)?;
             windows::start_output(&app);
@@ -115,7 +136,10 @@ fn main() {
         RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == windows::OPERATOR => {
             handle.exit(0)
         }
-        RunEvent::Exit => handle.state::<Shared>().stop(),
+        RunEvent::Exit => {
+            handle.state::<Queue>().settle(QUEUE_LIMIT);
+            handle.state::<Shared>().stop()
+        }
         _ => {}
     });
 }

@@ -1,6 +1,5 @@
 use ceflyrics_core::api::{Shortcut, ShortcutKind};
 use leptos::prelude::*;
-use leptos::task::spawn_local;
 use leptos::wasm_bindgen::JsCast;
 
 use super::{Console, TYPE_FILTERS, Tab, shortcut_item, shortcut_type, type_name};
@@ -35,10 +34,8 @@ pub fn ShortcutsPanel() -> impl IntoView {
     };
     let release = move |_| {
         if let Some(ids) = reorder.release() {
-            spawn_local(async move {
-                console.reorder_shortcuts(ids).await;
-                reorder.draft.set(None);
-            });
+            console.reorder_shortcuts(ids);
+            reorder.draft.set(None);
         }
     };
 

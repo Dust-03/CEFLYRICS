@@ -1,41 +1,131 @@
-.panel.s-biblia {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 12px;
+/* El buscador vive en la barra de arriba. */
+.find.s-biblia {
+  position: relative;
+  flex: 0 1 250px;
+  min-width: 150px;
+}
+
+.find.s-biblia svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 19px;
+  height: 19px;
+  color: var(--muted);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.find.s-biblia input:where(.s-biblia) {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px 0 40px;
+  font-size: 16px;
+  border-radius: 22px;
+}
+
+select.s-biblia {
+  height: 34px;
+  padding: 0 8px;
+  font-size: 14px;
+  background: transparent;
+}
+
+.panel.s-biblia,
+.body.s-biblia {
   height: 100%;
   min-height: 0;
 }
 
-.search.s-biblia {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-.search.s-biblia input:where(.s-biblia) {
-  padding: 10px 12px;
-  font-size: 16px;
-}
-
-.body.s-biblia {
-  display: grid;
-  grid-template-columns: 460px minmax(0, 1fr);
-  gap: 12px;
-  min-height: 0;
+[hidden].s-biblia {
+  display: none !important;
 }
 
 .books.s-biblia {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 8px;
+  height: 100%;
   overflow-y: auto;
-  padding-right: 4px;
+}
+
+/* Angosto: de a un paso, los libros o lo que se eligió. */
+.reader.s-biblia,
+.body.deep.s-biblia .books:where(.s-biblia) {
+  display: none;
+}
+
+.body.deep.s-biblia .reader:where(.s-biblia) {
+  display: flex;
+}
+
+@container panel (min-width: 640px) {
+  .body.s-biblia {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .reader.s-biblia {
+    display: flex;
+  }
+
+  .body.deep.s-biblia .books:where(.s-biblia) {
+    display: grid;
+  }
+
+  .back.s-biblia {
+    display: none;
+  }
+}
+
+.back.s-biblia {
+  align-self: start;
+  padding: 5px 12px 5px 8px;
+}
+
+.found.s-biblia {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 2px;
+  max-height: 45%;
+  overflow-y: auto;
+}
+
+.hit.s-biblia {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
+  text-align: left;
+  background: transparent;
+}
+
+.hit.s-biblia svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.hit.s-biblia :is(img, video) {
+  flex: none;
+  width: 54px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #000;
+  border-radius: 4px;
+}
+
+.more.s-biblia {
+  justify-self: start;
+  padding: 6px 10px;
+  font-size: 14px;
 }
 
 h3.s-biblia {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 650;
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -45,19 +135,28 @@ h3.s-biblia {
   gap: 3px;
 }
 
+/* Si el panel se achica, los nombres siguen enteros en menos columnas. */
+@container panel (max-width: 380px) {
+  .grid.s-biblia {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Fichas neutras con el nombre entero: el grupo se lee en el filo de la izquierda,
    como la pestaña de un índice; solo el libro elegido va lleno. */
 .book.s-biblia {
   position: relative;
   min-height: 27px;
-  padding: 3px 4px 3px 11px;
+  padding: 2px 0 2px 9px;
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: var(--surface);
+  background: var(--button);
+  border: 0;
   border-radius: var(--radius-sm);
 }
 
@@ -66,26 +165,26 @@ h3.s-biblia {
   padding-block: 1px;
   font-size: 11.5px;
   line-height: 1.05;
+  letter-spacing: -0.03em;
   white-space: normal;
 }
 
 .book.s-biblia::after {
   content: '';
   position: absolute;
-  inset: 4px auto 4px 4px;
+  inset: 5px auto 5px 3px;
   width: 3px;
   background: var(--group);
   border-radius: 2px;
 }
 
 .book.s-biblia:hover:enabled {
-  border-color: var(--group);
+  background: var(--button-hover);
 }
 
 .book.active.s-biblia {
-  color: var(--bg);
-  background: var(--group);
-  border-color: var(--group);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .book.active.s-biblia::after {
@@ -94,13 +193,18 @@ h3.s-biblia {
 }
 
 .reader.s-biblia {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  position: relative;
+  flex-direction: column;
   gap: 8px;
+  height: 100%;
   min-height: 0;
 }
 
+/* Al lado de "‹ Libros": no gasta un renglón. */
 .verse-navigation.s-biblia {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: flex;
   justify-content: flex-end;
   gap: 6px;
@@ -114,6 +218,7 @@ h3.s-biblia {
 
 .picker.s-biblia {
   display: grid;
+  flex: none;
   gap: 8px;
 }
 
@@ -124,17 +229,15 @@ h3.s-biblia {
   min-height: 30px;
 }
 
-/* La referencia en la letra de la Biblia: es lo que el operador está buscando. */
 .ref.s-biblia {
   margin-right: auto;
-  font-family: var(--font-text);
-  font-size: 20px;
-  font-weight: 600;
+  font-family: var(--font-title);
+  font-size: 21px;
+  font-weight: 700;
 }
 
 .ref-chapter.s-biblia {
   margin-left: 0.3em;
-  color: var(--accent);
 }
 
 .step.s-biblia {
@@ -170,6 +273,12 @@ h3.s-biblia {
   scroll-padding: 2px;
 }
 
+@media (max-height: 680px) {
+  .tiles.s-biblia {
+    max-height: 84px;
+  }
+}
+
 .tiles.roomy.s-biblia {
   max-height: min(52vh, 420px);
 }
@@ -179,7 +288,8 @@ h3.s-biblia {
   font-size: 15px;
   font-weight: 600;
   text-align: center;
-  background: var(--surface);
+  background: var(--button);
+  border: 0;
   border-radius: var(--radius-sm);
   scroll-snap-align: start;
 }
@@ -187,10 +297,11 @@ h3.s-biblia {
 .tiles.s-biblia button.active:where(.s-biblia) {
   color: var(--on-accent);
   background: var(--accent);
-  border-color: var(--accent);
 }
 
 .verses.s-biblia {
+  flex: 1;
+  min-height: 0;
   margin: 0;
   padding: 2px;
   overflow-y: auto;
@@ -210,20 +321,16 @@ h3.s-biblia {
   gap: 2px;
   width: 100%;
   padding: 8px 34px 8px 12px;
-  font-family: var(--font-text);
   font-size: 15.5px;
-  line-height: 1.5;
+  line-height: 1.42;
   text-align: left;
   background: transparent;
   border: 0;
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--radius) var(--radius) 0;
 }
 
 .label.s-biblia {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--muted);
 }
 
@@ -238,25 +345,25 @@ h3.s-biblia {
   line-height: 1;
   color: var(--muted);
   background: transparent;
-  border-color: transparent;
 }
 
 .star.on.s-biblia {
   color: var(--accent);
 }
 
-/* Regla dorada a la izquierda: el versículo elegido; roja si además está al aire. */
+/* Aro: el versículo elegido. Lleno de rojo: el que está al aire. */
 li.selected.s-biblia .verse:where(.s-biblia) {
   background: var(--surface-2);
-  border-left-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 li.on-air.s-biblia .verse:where(.s-biblia) {
-  border-left-color: var(--live);
+  color: var(--on-live);
+  background: var(--live);
 }
 
-li.on-air.s-biblia .label:where(.s-biblia) {
-  color: var(--live);
+li.on-air.s-biblia :is(.label, .star):where(.s-biblia) {
+  color: var(--on-live);
 }
 
 .empty.s-biblia {

@@ -2,7 +2,9 @@
 
 mod bible;
 mod data_request;
+mod film;
 mod keys;
+mod layout;
 mod media;
 mod shell;
 mod shortcuts;
@@ -18,12 +20,16 @@ use std::collections::HashSet;
 use ceflyrics_core::api::{MediaItem, Shortcut, ShortcutKind, ThemeAssignment};
 use ceflyrics_core::state::{Action, OnAirState, Slide};
 use ceflyrics_core::theme::{ThemeEntry, factory_themes};
+use ceflyrics_core::timers::TimerConfig;
+use ceflyrics_core::verse_parts::verse_parts;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::bridge;
 use crate::common::media_slide;
+use film::Frame;
+use layout::Layout;
 pub use shell::{App, is_live, mode_of};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,9 +75,17 @@ pub struct Console {
     pub media: RwSignal<Vec<MediaItem>>,
     pub shortcuts: RwSignal<Vec<Shortcut>>,
     saved: Memo<HashSet<String>>,
+    pub timers: RwSignal<Vec<TimerConfig>>,
     pub open_song: RwSignal<Option<i64>>,
+    /// La Biblia y el versículo de un atajo: el panel abre su capítulo, para seguir con los de al lado.
+    open_verse: RwSignal<Option<(String, i64)>>,
     /// Sube al importar: Biblia y Canciones vuelven a pedir sus listas, sin tocar lo que está abierto.
     pub library_rev: RwSignal<u32>,
+    /// Los tamaños de las partes y lo que está oculto.
+    pub layout: RwSignal<Layout>,
+    /// Las diapositivas que rodean a la elegida. `film_rev` sube cuando cambia una letra.
+    pub film: RwSignal<Vec<Frame>>,
+    pub film_rev: RwSignal<u32>,
 }
 
 impl Console {
@@ -90,8 +104,13 @@ impl Console {
             media: RwSignal::new(Vec::new()),
             shortcuts,
             saved: Memo::new(move |_| shortcuts.with(|list| list.iter().map(|item| item.reference.clone()).collect())),
+            timers: RwSignal::new(Vec::new()),
             open_song: RwSignal::new(None),
+            open_verse: RwSignal::new(None),
             library_rev: RwSignal::new(0),
+            layout: RwSignal::new(Layout::default()),
+            film: RwSignal::new(Vec::new()),
+            film_rev: RwSignal::new(0),
         }
     }
 
@@ -107,6 +126,10 @@ impl Console {
         spawn_local(bridge::load(self.shortcuts, "shortcuts.list", json!([])));
     }
 
+    pub fn load_timers(self) {
+        spawn_local(bridge::load(self.timers, "timers.list", json!([])));
+    }
+
     pub fn open_tab(self, tab: Tab) {
         if self.tab.get_untracked() == tab {
             self.homes.update(|homes| match homes.iter_mut().find(|(id, _)| *id == tab) {
@@ -114,7 +137,15 @@ impl Console {
                 None => homes.push((tab, 1)),
             });
         }
+        self.show_tab(tab);
+    }
+
+    /// Lo muestra como estaba, aunque el panel esté oculto.
+    pub fn show_tab(self, tab: Tab) {
         self.tab.set(tab);
+        if !self.layout.with_untracked(|layout| layout.open) {
+            self.layout.update(|layout| layout.open = true);
+        }
     }
 
     /// Corre cada vez que se vuelve a tocar el menú de ese panel.
@@ -144,11 +175,12 @@ impl Console {
         }
     }
 
-    pub async fn reorder_shortcuts(self, ids: Vec<i64>) {
+    pub fn reorder_shortcuts(self, ids: Vec<i64>) {
         // Ya, sin esperar la respuesta: Ctrl y un número usan este orden.
-        self.shortcuts.update(|list| list.sort_by_key(|item| ids.iter().position(|id| *id == item.id)));
-        let _ = bridge::call::<Value>("shortcuts.reorder", json!([ids])).await;
-        bridge::load(self.shortcuts, "shortcuts.list", json!([])).await;
+        let mut list = self.shortcuts.get_untracked();
+        list.sort_by_key(|item| ids.iter().position(|id| *id == item.id));
+        bridge::set_now(self.shortcuts, list);
+        bridge::send("shortcuts.reorder", json!([ids]));
     }
 
     pub fn show_preview(self, item: PreviewItem) {
@@ -178,18 +210,21 @@ impl Console {
         slide
     }
 
-    fn theme(self, id: &str) -> Option<ceflyrics_core::theme::Theme> {
+    pub fn theme(self, id: &str) -> Option<ceflyrics_core::theme::Theme> {
         self.themes.with(|themes| themes.iter().find(|entry| entry.id == id).map(|entry| entry.theme.clone()))
     }
 
     // Una canción tiene varias diapositivas: el atajo la abre. Lo demás va a la vista previa.
     pub fn use_shortcut(self, shortcut: &Shortcut) {
         match shortcut_item(shortcut) {
-            Some(item) => self.show_preview(item),
-            None => {
-                if self.tab.get_untracked() != Tab::Songs {
-                    self.open_tab(Tab::Songs);
+            Some(item) => {
+                if let Some(verse) = shortcut_verse(shortcut) {
+                    self.open_verse.set(Some(verse));
                 }
+                self.show_preview(item);
+            }
+            None => {
+                self.show_tab(Tab::Songs);
                 self.open_song.set(shortcut.song_id);
             }
         }
@@ -215,12 +250,23 @@ impl Console {
     }
 }
 
+/// "verse:RV1909:43003016": la Biblia y el versículo de un atajo.
+pub fn shortcut_verse(shortcut: &Shortcut) -> Option<(String, i64)> {
+    let (version, vid) = shortcut.reference.strip_prefix("verse:")?.split_once(':')?;
+    Some((version.to_string(), vid.parse().ok()?))
+}
+
+/// De un versículo largo, la primera parte: las otras siguen con las flechas.
+pub fn shortcut_text(shortcut: &Shortcut) -> String {
+    verse_parts(&shortcut.text).into_iter().next().unwrap_or_default()
+}
+
 pub fn shortcut_item(shortcut: &Shortcut) -> Option<PreviewItem> {
     match (shortcut.kind, &shortcut.media) {
         (ShortcutKind::Verse, _) => Some(PreviewItem {
             kind: ItemKind::Bible,
             key: Some(format!("bible:{}", shortcut.reference.rsplit(':').next()?)),
-            slide: Slide { body: shortcut.text.clone(), title: shortcut.title.clone(), theme: None, media: None },
+            slide: Slide { body: shortcut_text(shortcut), title: shortcut.title.clone(), theme: None, media: None },
         }),
         (ShortcutKind::Media, Some(media)) => Some(PreviewItem {
             kind: ItemKind::Media,

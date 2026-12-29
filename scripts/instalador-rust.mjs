@@ -23,7 +23,7 @@ const files = {
 for (const font of ['inter', 'montserrat', 'oswald', 'lora', 'playfair-display', 'merriweather']) {
   files[`licencias/fuente-${font}.txt`] = `node_modules/@fontsource/${font}/LICENSE`;
 }
-for (const font of ['figtree', 'literata']) {
+for (const font of ['red-hat-text', 'red-hat-display']) {
   files[`licencias/fuente-${font}.txt`] = `node_modules/@fontsource-variable/${font}/LICENSE`;
 }
 for (const [name, source] of Object.entries(files)) cpSync(source, join(folder, name));

@@ -24,7 +24,7 @@
   display: grid;
   gap: 1px;
   padding: 8px 10px;
-  background: var(--surface);
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
@@ -66,7 +66,7 @@ small.s-tiempo {
 
 .error.s-tiempo {
   margin: 0;
-  color: var(--live);
+  color: var(--live-text);
 }
 
 ul.s-tiempo {

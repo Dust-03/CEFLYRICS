@@ -6,6 +6,7 @@ pub mod common;
 pub mod control;
 pub mod operator;
 pub mod reorder;
+pub mod running;
 pub mod splash;
 
 use leptos::prelude::*;

@@ -158,7 +158,7 @@ label.s-estilos {
 
 .error.s-estilos {
   margin: 0;
-  color: var(--live);
+  color: var(--live-text);
 }
 
 .actions.s-estilos {

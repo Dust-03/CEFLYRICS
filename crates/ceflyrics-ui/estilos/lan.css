@@ -12,8 +12,9 @@ header.s-lan {
   gap: 10px;
 }
 
+/* El panel ya lleva este título arriba. */
 header.s-lan h2:where(.s-lan) {
-  margin-right: auto;
+  display: none;
 }
 
 header.s-lan button:where(.s-lan) {
@@ -44,6 +45,7 @@ header.s-lan button:where(.s-lan) {
 
 .hero.s-lan {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   align-items: center;
   justify-content: space-between;
@@ -65,7 +67,8 @@ header.s-lan button:where(.s-lan) {
 }
 
 #lan-direccion.s-lan {
-  font-size: clamp(30px, 4.6vw, 54px);
+  /* Con el puerto son hasta 20 letras: entera en un renglón. */
+  font-size: clamp(26px, 6.4cqi, 54px);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   overflow-wrap: anywhere;

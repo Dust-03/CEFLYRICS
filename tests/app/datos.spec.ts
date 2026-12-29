@@ -68,7 +68,7 @@ test('un archivo equivocado avisa y no toca nada', async () => {
   await operator.locator('#datos-importar-si').click();
   await expect(operator.locator('#datos-mensaje')).toContainText('no es una copia');
   await operator.locator('#tab-canciones').click();
-  await expect(operator.getByText('Sigue')).toBeVisible();
+  await expect(operator.getByText('Sigue', { exact: true })).toBeVisible();
 });
 
 const pick = (files: string[]) =>

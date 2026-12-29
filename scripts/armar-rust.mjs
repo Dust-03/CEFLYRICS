@@ -25,11 +25,7 @@ const compiled = join(root, 'target/wasm', target, release ? 'pantallas' : 'debu
 function screen(name, folder, styles) {
   mkdirSync(folder, { recursive: true });
   run('wasm-bindgen', ['--target', 'web', '--no-typescript', '--out-dir', folder, join(compiled, `${name}.wasm`)]);
-  for (const file of readdirSync(out('motor'))) {
-    // Las fuentes de la consola no hacen falta en el celular.
-    if (name === 'control' && /^(consola|figtree|literata)/.test(file)) continue;
-    cpSync(out('motor', file), join(folder, file));
-  }
+  for (const file of readdirSync(out('motor'))) cpSync(out('motor', file), join(folder, file));
   cpSync(pages('arranque.js'), join(folder, 'arranque.js'));
   const css = styles.map((style) => readFileSync(join(root, 'crates/ceflyrics-ui/estilos', `${style}.css`), 'utf8'));
   writeFileSync(join(folder, `${name}.css`), css.join('\n'));
@@ -48,10 +44,12 @@ const panels = [
   'datos',
   'lan',
   'barra',
+  'marcha',
+  'tira',
   'pedido',
 ];
 screen('operator', out('web'), ['tema', 'pantalla', 'inicio', ...panels, 'app']);
-screen('control', out('recursos/control/assets'), ['tema', 'pantalla', 'inicio', 'remoto', 'vincular']);
+screen('control', out('recursos/control/assets'), ['tema', 'pantalla', 'inicio', 'remoto', 'marcha', 'vincular']);
 cpSync(join(root, 'assets/logo-cef.svg'), out('web/logo-cef.svg'));
 for (const name of ['operator.html', 'output.html', 'output.js']) cpSync(pages(name), out('web', name));
 cpSync(pages('control.html'), out('recursos/control/index.html'));
@@ -67,3 +65,6 @@ for (const [name, source] of Object.entries(extras)) {
   else if (release) throw new Error(`Falta ${source}`);
   else console.warn(`Aviso: falta ${source}`);
 }
+
+// El programa compilado con --release los busca al lado suyo: sin esto, probaría páginas viejas.
+cpSync(out('recursos'), join(root, 'target/release/resources'), { recursive: true });

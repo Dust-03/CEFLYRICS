@@ -12,6 +12,13 @@
   addEventListener(
     'keydown',
     (event) => {
+      // Con todos los menús ocultos, Esc los devuelve: lo que está al aire no se toca hasta la segunda.
+      if (event.key === 'Escape' && document.documentElement.hasAttribute('data-solo-pantalla')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.repeat) dispatchEvent(new Event('cef-mostrar-todo'));
+        return;
+      }
       const button = buttons.find(({ key }) => key && key === event.key);
       if (event.key !== 'F11' && !button) {
         // F10 solo abre el menú de Windows de la ventana y deja la consola sin teclado.

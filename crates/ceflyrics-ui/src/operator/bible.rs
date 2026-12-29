@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use ceflyrics_core::api::{BibleBook, BibleInfo, BibleSearchResult, BibleVerse};
+use ceflyrics_core::api::{BibleBook, BibleInfo, BibleSearchResult, BibleVerse, MediaItem, SongSummary};
 use ceflyrics_core::bible_groups::{TESTAMENTS, book_group};
+use ceflyrics_core::reference::fold;
 use ceflyrics_core::state::Slide;
 use ceflyrics_core::verse_parts::verse_parts;
 use gloo_timers::callback::Timeout;
@@ -10,20 +11,26 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::json;
 
+use super::film::version_of;
 use super::{Console, ItemKind, PreviewItem, Tab};
 use crate::bridge::{self, call};
+use crate::common::{Icon, Thumb, media_slide};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-biblia", $($t)* } }; }
 
 const SEARCH_DELAY: Duration = Duration::from_millis(90);
+// De canciones y de medios se muestran los que mejor coinciden; los versículos van abajo.
+const MAX_FOUND: usize = 6;
 
+/// La Biblia y el buscador de arriba, que además encuentra canciones y medios.
 #[derive(Clone, Copy)]
-struct Bible {
+pub struct Bible {
     console: Console,
     bibles: RwSignal<Vec<BibleInfo>>,
     version: RwSignal<String>,
     books: RwSignal<Vec<BibleBook>>,
-    query: RwSignal<String>,
+    pub query: RwSignal<String>,
+    songs_found: RwSignal<Vec<SongSummary>>,
     book: RwSignal<Option<i64>>,
     chapter: RwSignal<Option<i64>>,
     chapter_ids: RwSignal<Vec<i64>>,
@@ -41,13 +48,14 @@ struct Bible {
 }
 
 impl Bible {
-    fn new(console: Console) -> Self {
+    pub fn new(console: Console) -> Self {
         Self {
             console,
             bibles: RwSignal::new(Vec::new()),
             version: RwSignal::new("RV1909".into()),
             books: RwSignal::new(Vec::new()),
             query: RwSignal::new(String::new()),
+            songs_found: RwSignal::new(Vec::new()),
             book: RwSignal::new(None),
             chapter: RwSignal::new(None),
             chapter_ids: RwSignal::new(Vec::new()),
@@ -104,11 +112,21 @@ impl Bible {
                     self.show(verses, Vec::new(), None);
                 }
             }
+            let songs = call("songs.list", json!([text])).await.unwrap_or_default();
+            if !is_old() {
+                self.songs_found.set(songs);
+            }
         } else if let (Some(book), Some(chapter)) = (self.book.get_untracked(), self.chapter.get_untracked()) {
             let verses: Vec<BibleVerse> = call("bible.chapter", json!([code, book, chapter])).await.unwrap_or_default();
             if !is_old() {
                 let ids = verses.iter().map(|verse| verse.vid).collect();
                 self.show(verses, ids, None);
+                // Si lo de la vista previa es de este capítulo, se sigue desde ahí. Primero se dibuja la lista.
+                request_animation_frame(move || {
+                    if let Some(item) = self.console.preview.get_untracked() {
+                        self.follow(&item);
+                    }
+                });
             }
         } else {
             self.show(Vec::new(), Vec::new(), None);
@@ -123,6 +141,10 @@ impl Bible {
 
     fn go_home(self) {
         self.choose_book(None);
+        self.focus_search();
+    }
+
+    pub fn focus_search(self) {
         if let Some(input) = self.search_box.get_untracked() {
             let _ = input.focus();
         }
@@ -153,6 +175,22 @@ impl Bible {
         });
     }
 
+    /// Abre el capítulo de un atajo, en su Biblia. Si ya estaba abierto, alcanza con "follow".
+    fn open_around(self, version: String, vid: i64) {
+        let same_version = *self.version.read_untracked() == version;
+        if same_version && self.chapter_ids.with_untracked(|ids| ids.contains(&vid)) {
+            return;
+        }
+        self.choose_book(Some(vid / 1_000_000));
+        self.chapter.set(Some(vid / 1000 % 1000));
+        // Cambiar de versión ya vuelve a cargar el capítulo.
+        if same_version {
+            spawn_local(self.refresh());
+        } else {
+            self.version.set(version);
+        }
+    }
+
     fn choose_verse(self, vid: i64) {
         spawn_local(async move {
             let run = self.next_run();
@@ -163,6 +201,70 @@ impl Bible {
                 self.focus_list();
             }
         });
+    }
+
+    pub fn is_searching(self) -> bool {
+        self.query.with(|query| !query.trim().is_empty())
+    }
+
+    fn media_found(self) -> Vec<MediaItem> {
+        let words = fold(self.query.get().trim());
+        if words.chars().count() < 2 {
+            return Vec::new();
+        }
+        self.console.media.with(|media| {
+            media.iter().filter(|item| fold(&item.name).contains(&words)).take(MAX_FOUND).cloned().collect()
+        })
+    }
+
+    fn open_song(self, id: i64) {
+        self.console.show_tab(Tab::Songs);
+        self.console.open_song.set(Some(id));
+    }
+
+    // Enter abre lo primero que se encontró. Una cita va siempre antes que una canción.
+    async fn open_first(self) {
+        self.refresh().await;
+        let is_reference = self.chapter.with_untracked(Option::is_some);
+        let song = self.songs_found.with_untracked(|songs| songs.first().map(|song| song.id));
+        if let Some(id) = song.filter(|_| !is_reference && !self.query.with_untracked(|query| query.trim().is_empty()))
+        {
+            self.open_song(id);
+        } else if !self.verses.with_untracked(Vec::is_empty) {
+            self.select(0);
+            self.focus_list();
+        }
+    }
+
+    // La tira y las flechas también pasan versículos: el panel los sigue si es el mismo capítulo.
+    fn follow(self, item: &PreviewItem) {
+        let vid = item.key.as_deref().and_then(|key| key.strip_prefix("bible:")?.parse::<i64>().ok());
+        let Some(vid) = vid.filter(|_| version_of(&item.slide) == Some(&*self.version.read_untracked())) else {
+            return;
+        };
+        let body = item.slide.body.clone();
+        let mark = move |verse: &BibleVerse| {
+            let part = verse_parts(&verse.text).iter().position(|part| *part == body).unwrap_or(0);
+            if self.current_id.get_untracked() != Some(vid) || self.current_part.get_untracked() != part {
+                let index = self.verses.with_untracked(|verses| verses.iter().position(|item| item.vid == vid));
+                self.selected.set(index);
+                self.current_id.set(Some(vid));
+                self.current_part.set(part);
+                super::songs::scroll_to(self.list, index);
+            }
+        };
+        if let Some(verse) = self.verses.with_untracked(|list| list.iter().find(|verse| verse.vid == vid).cloned()) {
+            mark(&verse);
+        } else if self.chapter_ids.with_untracked(|ids| ids.contains(&vid)) {
+            spawn_local(async move {
+                let run = self.next_run();
+                let Some(verse) = self.fetch_verse(vid).await else { return };
+                if self.run.get_value() == run {
+                    self.verses.set(vec![verse.clone()]);
+                    mark(&verse);
+                }
+            });
+        }
     }
 
     async fn fetch_verse(self, vid: i64) -> Option<BibleVerse> {
@@ -299,7 +401,7 @@ fn keep_together(name: &str) -> String {
 #[component]
 pub fn BiblePanel() -> impl IntoView {
     let console = expect_context::<Console>();
-    let bible = Bible::new(console);
+    let bible = expect_context::<Bible>();
     let Bible { bibles, version, books, query, book, chapter, chapter_ids, picking, verses, selected, .. } = bible;
 
     // Al importar o borrar una Biblia puede faltar la que se estaba usando.
@@ -323,6 +425,16 @@ pub fn BiblePanel() -> impl IntoView {
         });
     });
     console.on_home(Tab::Bible, move || bible.go_home());
+    Effect::new(move |_| {
+        if let Some((version, vid)) = console.open_verse.get() {
+            bible.open_around(version, vid);
+        }
+    });
+    Effect::new(move |_| {
+        if let Some(item) = console.preview.get() {
+            bible.follow(&item);
+        }
+    });
 
     let testaments = TESTAMENTS
         .iter()
@@ -504,48 +616,16 @@ pub fn BiblePanel() -> impl IntoView {
             .into_any()
     };
 
-    let on_search_key = move |event: web_sys::KeyboardEvent| {
-        if event.key() != "Enter" {
-            return;
-        }
-        event.prevent_default();
-        spawn_local(async move {
-            bible.refresh().await;
-            if !verses.with_untracked(Vec::is_empty) {
-                bible.select(0);
-                bible.focus_list();
-            }
-        });
-    };
+    // Con el panel angosto se va de a un paso: los libros, o lo que se eligió.
+    let deep = move || book.with(Option::is_some) || bible.is_searching();
 
     v! {
         <div class="panel">
-            <div class="search">
-                <input
-                    id="biblia-buscar"
-                    type="search"
-                    placeholder="Cita o palabra: jn 3 16, amor…"
-                    node_ref=bible.search_box
-                    prop:value=query
-                    on:input:target=move |event| {
-                        query.set(event.target().value());
-                        bible.on_type();
-                    }
-                    on:keydown=on_search_key
-                />
-                <select id="biblia-version" aria-label="Versión" on:change:target=move |event| version.set(event.target().value())>
-                    {move || {
-                        bibles.get().into_iter().map(|bible| {
-                            let code = bible.code.clone();
-                            v! { <option value=bible.code.clone() prop:selected=move || version.get() == code>{bible.code.clone()}</option> }
-                        }).collect_view()
-                    }}
-                </select>
-            </div>
-
-            <div class="body">
+            <div class="body" class:deep=deep>
                 <nav class="books" aria-label="Libros">{testaments}</nav>
                 <div class="reader">
+                    <button id="biblia-volver" class="back" on:click=move |_| bible.choose_book(None)>"‹ Libros"</button>
+                    <Found />
                     {picker}
                     <Show when=move || place.get().0>
                         {move || v! {
@@ -578,4 +658,131 @@ pub fn BiblePanel() -> impl IntoView {
             </div>
         </div>
     }
+}
+
+/// El buscador de la barra de arriba. Lo que encuentra se ve en el panel.
+#[component]
+pub fn SearchBox() -> impl IntoView {
+    let console = expect_context::<Console>();
+    let bible = expect_context::<Bible>();
+    let Bible { query, search_box, .. } = bible;
+    v! {
+        <label class="find">
+            <Icon name="search" />
+            <input
+                id="biblia-buscar"
+                type="search"
+                placeholder="Cita, palabra o canción"
+                aria-label="Buscar en la Biblia, las canciones y los medios"
+                autocomplete="off"
+                node_ref=search_box
+                prop:value=query
+                on:input:target=move |event| {
+                    query.set(event.target().value());
+                    console.show_tab(Tab::Bible);
+                    bible.on_type();
+                }
+                on:focus=move |_| {
+                    // Lo que se había buscado vuelve a verse.
+                    if untrack(|| bible.is_searching()) {
+                        console.show_tab(Tab::Bible);
+                    }
+                }
+                on:keydown=move |event| {
+                    if event.key() == "Enter" {
+                        event.prevent_default();
+                        spawn_local(bible.open_first());
+                    }
+                }
+            />
+        </label>
+    }
+}
+
+#[component]
+pub fn VersionPicker() -> impl IntoView {
+    let Bible { bibles, version, .. } = expect_context::<Bible>();
+    v! {
+        <select id="biblia-version" aria-label="Versión de la Biblia" on:change:target=move |event| version.set(event.target().value())>
+            {move || {
+                bibles.get().into_iter().map(|bible| {
+                    let code = bible.code.clone();
+                    v! { <option value=bible.code.clone() prop:selected=move || version.get() == code>{bible.code.clone()}</option> }
+                }).collect_view()
+            }}
+        </select>
+    }
+}
+
+/// Las canciones y los medios que coinciden con lo que se busca.
+#[component]
+fn Found() -> impl IntoView {
+    let console = expect_context::<Console>();
+    let bible = expect_context::<Bible>();
+    // Con otra búsqueda se vuelve a mostrar unas pocas.
+    let show_all = RwSignal::new(false);
+    Effect::new(move |_| {
+        bible.query.track();
+        show_all.set(false);
+    });
+    let songs = move || {
+        let mut songs = if bible.is_searching() { bible.songs_found.get() } else { Vec::new() };
+        let count = songs.len();
+        if !show_all.get() {
+            songs.truncate(MAX_FOUND);
+        }
+        let more = count > songs.len();
+        (!songs.is_empty()).then(|| {
+            let rows = songs
+                .into_iter()
+                .map(|song| {
+                    let id = song.id;
+                    v! {
+                        <button class="hit" data-encontrada=id.to_string() on:click=move |_| bible.open_song(id)>
+                            <Icon name="songs" />
+                            <span>{song.title}</span>
+                        </button>
+                    }
+                })
+                .collect_view();
+            v! {
+                <h3>"Canciones"</h3>
+                {rows}
+                {more.then(|| v! { <button class="more" on:click=move |_| show_all.set(true)>{format!("Ver las {count} canciones")}</button> })}
+            }
+        })
+    };
+    let media = move || {
+        let media = bible.media_found();
+        (!media.is_empty()).then(|| {
+            let rows = media
+                .into_iter()
+                .map(|item| {
+                    let preview = PreviewItem {
+                        kind: ItemKind::Media,
+                        key: Some(format!("media:{}", item.id)),
+                        slide: media_slide(&item, true),
+                    };
+                    let twice = preview.clone();
+                    let name = item.name.clone();
+                    v! {
+                        <button
+                            class="hit"
+                            title="Clic: vista previa. Doble clic: al aire"
+                            on:click=move |_| console.show_preview(preview.clone())
+                            on:dblclick=move |_| console.send_to_air(twice.clone())
+                        >
+                            <Thumb item=item scope="s-biblia" />
+                            <span>{name}</span>
+                        </button>
+                    }
+                })
+                .collect_view();
+            v! { <h3>"Medios"</h3> {rows} }
+        })
+    };
+    let has_any = move || {
+        bible.is_searching() && (bible.songs_found.with(|songs| !songs.is_empty()) || !bible.media_found().is_empty())
+    };
+    v! { <div class="found" id="encontrado" hidden=move || !has_any()>{songs}{media}</div> }
 }

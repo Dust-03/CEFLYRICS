@@ -1,4 +1,5 @@
-//! La barra de la ventana: los atajos a mano y, a la derecha, minimizar, maximizar y cerrar.
+//! La barra de arriba: el buscador, los atajos a mano y, a la derecha, minimizar, maximizar y cerrar. Se
+//! puede ocultar; queda una tira chica para volver a mostrarla y mover la ventana.
 
 use ceflyrics_core::api::{Shortcut, ShortcutKind};
 use leptos::ev;
@@ -7,10 +8,12 @@ use leptos::task::spawn_local;
 use leptos::wasm_bindgen::JsCast;
 use serde_json::json;
 
+use super::bible::SearchBox;
 use super::{Console, TYPE_FILTERS, Tab, shortcut_type, type_name};
 use crate::bridge::{self, window_action};
 use crate::common::{Icon, Screen, Thumb, showing};
 use crate::reorder::Reorder;
+use crate::running::RunningTimers;
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-barra", $($t)* } }; }
 
@@ -29,8 +32,10 @@ fn name_of(shortcut: &Shortcut) -> String {
 }
 
 #[component]
-pub fn TitleBar(aspect: Signal<Option<String>>) -> impl IntoView {
+pub fn TitleBar(aspect: Signal<Option<String>>, light: RwSignal<bool>) -> impl IntoView {
     let console = expect_context::<Console>();
+    let layout = console.layout;
+    let shown = Memo::new(move |_| layout.with(|layout| layout.top));
     let shortcuts = console.shortcuts;
     let reorder = Reorder::new("data-atajo-barra");
     let chosen = RwSignal::new(None::<&'static str>);
@@ -54,10 +59,8 @@ pub fn TitleBar(aspect: Signal<Option<String>>) -> impl IntoView {
 
     let release = move |_| {
         if let Some(ids) = reorder.release() {
-            spawn_local(async move {
-                console.reorder_shortcuts(ids).await;
-                reorder.draft.set(None);
-            });
+            console.reorder_shortcuts(ids);
+            reorder.draft.set(None);
         }
     };
     let chip = move |shortcut: Shortcut| {
@@ -177,7 +180,9 @@ pub fn TitleBar(aspect: Signal<Option<String>>) -> impl IntoView {
 
     v! {
         <header class="titlebar" class:fullscreen=fullscreen data-arrastrar="">
-            <span class="label">"Atajos"</span>
+            <div class="full" hidden=move || !shown.get()>
+            <h1 class="logo"><span>"Ceflyrics"</span></h1>
+            <SearchBox />
             <Show when=move || has_shortcuts.get()>
                 {move || v! {
                     <select
@@ -193,6 +198,54 @@ pub fn TitleBar(aspect: Signal<Option<String>>) -> impl IntoView {
                 }}
             </Show>
             <div class="chips" id="barra-atajos" role="toolbar" aria-label="Atajos" on:wheel=on_wheel>{chips}</div>
+            <button
+                id="btn-tema"
+                class="tool"
+                aria-label=move || if light.get() { "Pasar a modo oscuro" } else { "Pasar a modo claro" }
+                title=move || if light.get() { "Modo oscuro" } else { "Modo claro" }
+                on:click=move |_| light.update(|light| *light = !*light)
+            >
+                <Icon name="light" />
+            </button>
+            <button
+                id="btn-solo-pantalla"
+                class="tool"
+                aria-label="Solo pantalla"
+                title="Solo pantalla: oculta todo lo demás. Tecla M"
+                on:click=move |_| layout.update(|layout| layout.toggle_bare())
+            >
+                <Icon name="fullscreen" />
+            </button>
+            <button
+                id="btn-ocultar-barra"
+                class="tool"
+                aria-label="Ocultar la barra de arriba"
+                title="Ocultar esta barra"
+                on:click=move |_| layout.update(|layout| layout.top = false)
+            >
+                <Icon name="up" />
+            </button>
+            </div>
+            <div class="slim" hidden=shown>
+                <button id="btn-mostrar-barra" title="Tecla /" on:click=move |_| layout.update(|layout| layout.top = true)>
+                    <Icon name="down" />
+                    "Buscador"
+                </button>
+                {move || layout.with(|layout| layout.is_bare()).then(|| v! {
+                    <button id="btn-mostrar-todo" title="Tecla M o Esc" on:click=move |_| layout.update(|layout| layout.toggle_bare())>
+                        <Icon name="fullscreen" />
+                        "Mostrar todo"
+                    </button>
+                })}
+            </div>
+            // Fuera de lo que se oculta: está siempre, también en Configuración o con la barra oculta.
+            <RunningTimers
+                on_air=console.on_air
+                timers=console.timers
+                now=js_sys::Date::now
+                call=|method, id| bridge::send(method, json!([id]))
+                dispatch=|action| bridge::dispatch(&action)
+            />
             <div class="window-buttons">{window_buttons}</div>
         </header>
         {move || {

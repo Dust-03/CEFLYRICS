@@ -1,27 +1,36 @@
 /* Tokens de la consola. Las salidas no usan esto: lo proyectado no cambia con el modo. */
+/* La sala: el fondo toma el color de lo que está al aire (--sala-color) y lo demás es blanco y negro
+   translúcido encima. El rojo es solo para lo que está al aire. */
 :root {
   color-scheme: dark;
-  /* Cabina de transmisión: azul de sala a oscuras, marfil de papel, oro de atril. */
-  --bg: #101a2e;
-  --surface: #18233a;
-  --surface-2: #202d47;
-  --line: #2a3854;
-  --text: #ece6d6;
-  --muted: #9aa3b5;
-  --accent: #f2b544;
-  --on-accent: #231803;
-  --live: #e5484d;
+  --sala-color: #1b2440;
+  /* Para un navegador sin color-mix; abajo se reemplaza. */
+  --bg: #10151f;
+  --surface: #222222;
+  --surface-2: rgb(255 255 255 / 0.12);
+  --panel: rgb(0 0 0 / 0.31);
+  --field: rgb(0 0 0 / 0.3);
+  --line: rgb(255 255 255 / 0.22);
+  --text: #ffffff;
+  --muted: #d0cccc;
+  --accent: #ffffff;
+  --on-accent: #141414;
+  --live: #d92338;
   --on-live: #ffffff;
-  --preview: #3fb37f;
-  /* Los botones, un tono apenas más oscuro que las superficies. */
-  --button: color-mix(in srgb, var(--surface-2) 88%, #000);
-  --shadow: none;
+  /* El mismo rojo, para texto sobre el fondo de la sala. */
+  --live-text: #ff9aa4;
+  --preview: #ffffff;
+  --button: rgb(255 255 255 / 0.12);
+  --button-hover: rgb(255 255 255 / 0.2);
+  --focus: #8fc0ff;
+  --shadow: 0 20px 50px rgb(0 0 0 / 0.47);
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --radius-lg: 12px;
-  --radius: 8px;
-  --radius-sm: 5px;
-  --font-ui: 'Figtree Variable', system-ui, sans-serif;
-  --font-text: 'Literata Variable', Georgia, serif;
+  --radius-lg: 16px;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --font-ui: 'Red Hat Text Variable', system-ui, sans-serif;
+  --font-title: 'Red Hat Display Variable', 'Red Hat Text Variable', system-ui, sans-serif;
+  --font-text: 'Red Hat Text Variable', system-ui, sans-serif;
 
   --g-pentateuco: #f0a04b;
   --g-historicos: #e0c04e;
@@ -35,19 +44,21 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  /* Luz de día: blanco azulado frío, la misma tinta y el mismo oro, más oscuro para leerse. */
-  --bg: #edf2f8;
-  --surface: #fbfcfe;
-  --surface-2: #e3eaf3;
-  --line: #cbd5e3;
-  --text: #17223a;
-  --muted: #56627a;
-  --accent: #a86a08;
+  --bg: #e9ecf1;
+  --surface: #ffffff;
+  --surface-2: rgb(0 0 0 / 0.07);
+  --panel: rgb(255 255 255 / 0.77);
+  --field: #ffffff;
+  --line: rgb(0 0 0 / 0.18);
+  --text: #141414;
+  --muted: #4a4a4a;
+  --accent: #141414;
   --on-accent: #ffffff;
-  --live: #cc2f35;
-  --on-live: #ffffff;
-  --preview: #1f8a5a;
-  --button: color-mix(in srgb, var(--surface-2) 94%, #17223a);
+  --live-text: #b3182b;
+  --preview: #141414;
+  --button: rgb(0 0 0 / 0.07);
+  --button-hover: rgb(0 0 0 / 0.13);
+  --focus: #0a6cff;
 
   --g-pentateuco: #b8640f;
   --g-historicos: #8f7406;
@@ -57,6 +68,16 @@
   --g-evangelios: #5147c9;
   --g-paulinas: #b92f85;
   --g-generales: #c0393b;
+}
+
+@supports (color: color-mix(in srgb, red, red)) {
+  :root {
+    --bg: color-mix(in srgb, var(--sala-color) 42%, #000);
+  }
+
+  :root[data-theme='light'] {
+    --bg: color-mix(in srgb, var(--sala-color) 20%, #fff);
+  }
 }
 
 * {
@@ -74,7 +95,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -89,8 +110,8 @@ textarea {
 input,
 select,
 textarea {
-  padding: 8px 10px;
-  background: var(--bg);
+  padding: 8px 12px;
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   transition:
@@ -102,7 +123,6 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
   outline: none;
 }
 
@@ -117,18 +137,24 @@ input[type='checkbox'] {
   accent-color: var(--accent);
 }
 
+/* El desplegable toma estos colores para sus opciones. */
+option {
+  color: var(--text);
+  background: var(--surface);
+}
+
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 button {
-  padding: 7px 12px;
+  padding: 8px 13px;
   background: var(--button);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   cursor: pointer;
   transition:
@@ -139,8 +165,18 @@ button {
     filter 0.15s var(--ease);
 }
 
-button:hover:enabled {
-  border-color: var(--accent);
+@media (hover: hover) {
+  button:hover:enabled {
+    background: var(--button-hover);
+  }
+
+  button.primary:hover:enabled {
+    background: var(--accent);
+  }
+
+  button.live:hover:enabled {
+    background: var(--live);
+  }
 }
 
 button:active:enabled {
@@ -173,23 +209,22 @@ button.live {
 
 h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 650;
+  font-family: var(--font-title);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--text);
 }
 
-/* Teclas como teclas: una tapa con borde inferior más grueso. */
 kbd {
   display: inline-block;
   min-width: 2.2em;
   padding: 1px 6px;
-  font: 600 11px/1.5 var(--font-ui);
+  font: 600 12px/1.5 var(--font-ui);
   text-align: center;
   color: var(--muted);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border-radius: 4px;
 }
 
 /* Barras de desplazamiento finas, del color de la consola. */

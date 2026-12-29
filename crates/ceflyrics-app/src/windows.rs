@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ceflyrics_core::api::OutputInfo;
+use ceflyrics_store::settings::read_setting;
 use tauri::webview::{Color, PageLoadEvent};
 use tauri::{
     AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
@@ -17,6 +18,9 @@ use webview2_com::ProcessFailedEventHandler;
 
 use crate::app::App;
 
+/// Abrir la salida sola cuando hay un segundo monitor. Apagada de fábrica.
+pub const AUTO_OUTPUT_KEY: &str = "output.auto";
+
 pub const OPERATOR: &str = "operator";
 const OUTPUT: &str = "output";
 
@@ -25,6 +29,8 @@ pub struct OutputState {
     /// El monitor donde está la salida; None si va en ventana.
     monitor: Option<Area>,
     monitors: Vec<Area>,
+    /// Se cerró porque se desconectó el monitor: al volver se abre sola, aunque la opción esté apagada.
+    lost: bool,
 }
 
 type Area = (PhysicalPosition<i32>, PhysicalSize<u32>);
@@ -147,7 +153,11 @@ fn open_output(app: &App, monitor: Option<Area>) {
     if app.handle.get_webview_window(OUTPUT).is_some() {
         return;
     }
-    app.output.lock().unwrap().monitor = monitor;
+    {
+        let mut output = app.output.lock().unwrap();
+        output.monitor = monitor;
+        output.lost = false;
+    }
     let window = builder(app, OUTPUT, "output.html")
         .title("CEFLYRICS · Salida")
         .inner_size(1280.0, 720.0)
@@ -229,13 +239,17 @@ pub fn toggle_output(app: &App) {
     }
 }
 
-// Con un segundo monitor la salida se abre sola; con uno, recién cuando se pide.
+pub fn opens_alone(app: &App) -> bool {
+    read_setting(&app.db(), AUTO_OUTPUT_KEY).ok().flatten().unwrap_or(false)
+}
+
+// Con un segundo monitor la salida se abre sola, si así se eligió; si no, recién cuando se pide.
 pub fn start_output(app: &Arc<App>) {
     let windowed = std::env::var("CEF_OUTPUT").is_ok_and(|mode| mode == "window");
     app.output.lock().unwrap().monitors = monitors(&app.handle);
     if windowed {
         open_output(app, None);
-    } else if let Some(monitor) = external(&app.handle) {
+    } else if let Some(monitor) = external(&app.handle).filter(|_| opens_alone(app)) {
         open_output(app, Some(monitor));
     }
     // shortcut: tao no avisa cuando se enchufa o cambia un monitor, así que se mira cada un segundo.
@@ -259,15 +273,21 @@ pub fn start_output(app: &Arc<App>) {
     });
 }
 
-// Si se desconecta el monitor se cierra la salida; al volver, se abre sola. Si cambió de resolución o de
+// Si se desconecta el monitor se cierra la salida; al volver, se abre de nuevo. Si cambió de resolución o de
 // lugar, la salida se vuelve a acomodar.
 fn follow_monitors(app: &App) {
     let now = external(&app.handle);
     let window = app.handle.get_webview_window(OUTPUT);
-    let before = app.output.lock().unwrap().monitor;
+    let (before, lost) = {
+        let output = app.output.lock().unwrap();
+        (output.monitor, output.lost)
+    };
     match (window, before, now) {
-        (Some(window), Some(_), None) => drop(window.close()),
-        (None, _, Some(monitor)) => open_output(app, Some(monitor)),
+        (Some(window), Some(_), None) => {
+            app.output.lock().unwrap().lost = true;
+            drop(window.close());
+        }
+        (None, _, Some(monitor)) if lost || opens_alone(app) => open_output(app, Some(monitor)),
         (Some(window), Some(before), Some(monitor)) if before != monitor => {
             app.output.lock().unwrap().monitor = Some(monitor);
             cover(&window, monitor);

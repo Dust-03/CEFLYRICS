@@ -49,6 +49,10 @@
     WinShell::UninstShortcut "$oldDesktopLink"
     Delete "$oldDesktopLink"
   ${endIf}
+  ; La casilla "Abrir con Windows": sin el programa quedaría apuntando a nada. Al instalar encima se deja.
+  ${ifNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CEFLYRICS"
+  ${endIf}
 !macroend
 
 !macro customWelcomePage

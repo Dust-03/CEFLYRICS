@@ -108,6 +108,8 @@ pub fn reduce(state: &OnAirState, action: Action) -> OnAirState {
             slide_rev: state.rev + 1,
             slide: Some(slide),
             mode: OutputMode::Live,
+            // A pantalla completa taparía lo que se acaba de mandar. Sigue contando.
+            shown_timer: state.shown_timer.clone().filter(|shown| shown.layout == TimerLayout::Corner),
             ..state.clone()
         },
         Action::Clear => {
@@ -339,5 +341,12 @@ mod tests {
         let state = reduce(&state, Action::Clear);
         assert_eq!(state.shown_timer, None);
         assert_eq!(state.timers.len(), 1);
+
+        for (layout, stays) in [(TimerLayout::Full, false), (TimerLayout::Corner, true)] {
+            let state = reduce(&state, Action::TimerShow { id: "a".into(), layout });
+            let state = reduce(&state, Action::ShowSlide { slide: slide() });
+            assert_eq!(state.shown_timer.is_some(), stays);
+            assert_eq!(state.timers.len(), 1);
+        }
     }
 }

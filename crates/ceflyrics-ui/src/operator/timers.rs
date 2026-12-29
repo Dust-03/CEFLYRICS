@@ -8,7 +8,7 @@ use leptos::task::spawn_local;
 use serde_json::{Value, json};
 
 use super::{Console, REMOVE_FAILED, Tab};
-use crate::bridge::{self, call, dispatch, send};
+use crate::bridge::{call, dispatch, send};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-tiempo", $($t)* } }; }
 
@@ -65,7 +65,7 @@ impl Form {
 #[component]
 pub fn TimersPanel() -> impl IntoView {
     let console = expect_context::<Console>();
-    let timers = RwSignal::new(Vec::<TimerConfig>::new());
+    let timers = console.timers;
     let form = RwSignal::new(None::<Form>);
     let error = RwSignal::new(String::new());
     let remove_error = RwSignal::new("");
@@ -76,9 +76,6 @@ pub fn TimersPanel() -> impl IntoView {
         confirm_delete.set(None);
         remove_error.set("");
     });
-    let refresh = move || spawn_local(bridge::load(timers, "timers.list", json!([])));
-    refresh();
-    bridge::on("timers", move |_: Value| refresh());
 
     let ticking =
         Memo::new(move |_| console.tab.get() == Tab::Timers && console.on_air.with(|state| !state.timers.is_empty()));

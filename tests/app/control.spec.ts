@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Browser, type ElectronApplication, type Page } from '@playwright/test';
-import { electron } from './programa';
+import { electron, RUST_EXE } from './programa';
 
 const PORT = 8807;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -69,6 +69,11 @@ test.afterEach(async () => {
   await app.close();
   rmSync(dir, { recursive: true, force: true });
 });
+
+// En Rust, los temporizadores, los datos y los demás botones de salida están en "Más".
+async function openMore(phone: Page) {
+  if (RUST_EXE) await phone.locator('#control-tab-mas').click();
+}
 
 test('el celular se vincula con el PIN y manda un versículo al aire', async () => {
   await expect(operator.locator('#lan-pin')).toHaveText(/^\d{6}$/);
@@ -166,6 +171,7 @@ test('los atajos se reordenan manteniendo apretado, y el orden llega a la PC', a
 
 test('lo que se manda le gana al Logo, y se puede volver a mandar lo mismo', async () => {
   const phone = await pairPhone();
+  await openMore(phone);
   await phone.locator('[data-modo="wallpaper"]').click();
   await expect(output.locator('.cef-wallpaper')).toHaveClass(/cef-on/);
 
@@ -180,6 +186,7 @@ test('lo que se manda le gana al Logo, y se puede volver a mandar lo mismo', asy
   await phone.locator('#control-aire-boton').click();
   await expect(output.locator('.cef-black')).not.toHaveClass(/cef-on/);
 
+  await openMore(phone);
   await phone.locator('#control-quitar').click();
   await expect(output.locator('.cef-body')).toHaveText('');
   await phone.locator('#control-aire-boton').click();
@@ -221,8 +228,10 @@ test('volver a tocar la pestaña lleva al inicio del menú', async () => {
   await phone.locator('#control-tab-canciones').click();
   await expect(phone.locator('#control-diapositivas')).toHaveCount(0);
 
+  await openMore(phone);
   await phone.locator('#control-tab-tiempo').click();
   await phone.locator('#control-temporizador-nuevo').click();
+  await openMore(phone);
   await phone.locator('#control-tab-tiempo').click();
   await expect(phone.locator('#control-temporizador-form')).toHaveCount(0);
 });
@@ -245,6 +254,51 @@ test('el control mueve el versículo siguiente y anterior desde una cita directa
   await expect(output.locator('.cef-title')).toContainText('Salmos 23:3');
   await phone.locator('#control-versiculo-anterior').click();
   await expect(output.locator('.cef-title')).toContainText('Salmos 23:2');
+});
+
+test('desde un atajo, el celular pasa a los versículos de al lado', async () => {
+  test.skip(!RUST_EXE, 'Es del diseño de la versión en Rust');
+  await operator.evaluate(() =>
+    (window as any).__TAURI__.core.invoke('call', { method: 'shortcuts.add', args: ['verse:RV1909:43003016'] }),
+  );
+  const phone = await pairPhone();
+  // Con otro capítulo abierto en Biblia, las flechas siguen al atajo y no a ese capítulo.
+  await phone.getByRole('button', { name: 'Gn', exact: true }).click();
+  await phone.getByRole('button', { name: '1', exact: true }).click();
+  await expect(phone.getByRole('button', { name: /Génesis 1:1 / })).toBeVisible();
+  await phone.locator('#control-tab-atajos').click();
+  await phone.locator('#control-atajos .row').click();
+  await expect(phone.locator('#control-previa .cef-title')).toContainText('Juan 3:16');
+  await expect(output.locator('.cef-body')).toHaveText('');
+  await phone.locator('#control-versiculo-siguiente').click();
+  await expect(output.locator('.cef-title')).toContainText('Juan 3:17');
+  await phone.locator('#control-versiculo-anterior').click();
+  await expect(output.locator('.cef-title')).toContainText('Juan 3:16');
+  await phone.locator('#control-versiculo-anterior').click();
+  await expect(output.locator('.cef-title')).toContainText('Juan 3:15');
+  // En Biblia queda abierto ese capítulo, con el versículo a la vista.
+  await phone.locator('#control-tab-biblia').click();
+  await expect(phone.getByRole('button', { name: /Juan 3:15 / })).toBeInViewport();
+});
+
+test('desde cualquier pestaña del celular se saca y se detiene el temporizador', async () => {
+  test.skip(!RUST_EXE, 'Es del diseño de la versión en Rust');
+  const phone = await pairPhone();
+  await operator.evaluate(async () => {
+    const { invoke } = (window as any).__TAURI__.core;
+    const timer = { name: 'Comienza el culto', kind: 'duration', seconds: 300 };
+    const id = Number(await invoke('call', { method: 'timers.save', args: [timer] }));
+    await invoke('call', { method: 'timers.show', args: [id, 'full'] });
+  });
+  const strip = phone.locator('#en-marcha');
+  for (const tab of ['biblia', 'medios', 'mas']) {
+    await phone.locator(`#control-tab-${tab}`).click();
+    await expect(strip.locator('time')).toHaveText(/^0[45]:\d\d$/);
+  }
+  await strip.locator('[data-sacar]').click();
+  await expect(output.locator('.cef-timer.cef-on')).toHaveCount(0);
+  await strip.locator('[data-detener]').click();
+  await expect(strip).toBeHidden();
 });
 
 test('las canciones se pasan con Siguiente y Anterior', async () => {
@@ -282,6 +336,7 @@ test('lo que se cambia en las canciones de la PC aparece solo en el celular', as
 
 test('los botones de salida que se cambian en la PC aparecen solos en el celular', async () => {
   const phone = await pairPhone();
+  await openMore(phone);
   const before = await operator.evaluate(async () => {
     const buttons = await window.ceflyrics.keys.get();
     await window.ceflyrics.keys.save(buttons.map((button, index) => (index ? button : { ...button, label: 'Tapar' })));
@@ -341,6 +396,36 @@ test('desde el celular se suben fotos y videos, y nada más', async () => {
   await expect(operator.locator('#medios .item')).toHaveCount(1);
 });
 
+test('la lista se agranda sin perder los botones, y un toque en una letra solo la elige', async () => {
+  test.skip(!RUST_EXE, 'Es del diseño de la versión en Rust');
+  await operator.evaluate(() => window.ceflyrics.songs.save({ title: 'Prueba', author: '', text: 'Uno\n\nDos' }));
+  const phone = await pairPhone();
+  // El buscador de arriba encuentra canciones desde cualquier pestaña.
+  await phone.locator('#control-tab-medios').click();
+  await phone.locator('#control-buscar').fill('prueba');
+  await phone.locator('[data-encontrada]').click();
+  await phone.locator('#control-diapositivas .row').nth(1).click();
+  await expect(phone.locator('#control-previa .cef-body')).toHaveText('Dos');
+  await phone.waitForTimeout(300);
+  await expect(output.locator('.cef-body')).toHaveText('');
+
+  const height = async () => (await phone.locator('main').boundingBox())!.height;
+  const before = await height();
+  await phone.locator('#control-agrandar').click();
+  await expect(phone.locator('#control-tab-biblia')).toBeHidden();
+  expect(await height()).toBeGreaterThan(before + 100);
+  await phone.locator('#control-aire-boton').click();
+  await expect(output.locator('.cef-body')).toHaveText('Dos');
+  await phone.locator('#control-anterior').click();
+  await expect(output.locator('.cef-body')).toHaveText('Uno');
+  // Al volver a entrar queda como se dejó.
+  await phone.reload();
+  await expect(phone.locator('#control-buscar')).toBeVisible();
+  await expect(phone.locator('#control-tab-biblia')).toBeHidden();
+  await phone.locator('#control-agrandar').click();
+  await expect(phone.locator('#control-tab-biblia')).toBeVisible();
+});
+
 test('nada se sale de la pantalla en un celular angosto', async () => {
   const fits = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -356,6 +441,7 @@ test('nada se sale de la pantalla en un celular angosto', async () => {
   await phone.locator('#control-pin').fill(await currentPin());
   await phone.locator('#control-vincular').click();
   for (const tab of ['biblia', 'canciones', 'medios', 'atajos', 'tiempo', 'datos']) {
+    if (tab === 'tiempo' || tab === 'datos') await openMore(phone);
     await phone.locator(`#control-tab-${tab}`).click();
     expect(await fits(phone), tab).toBe(true);
   }
@@ -368,6 +454,7 @@ test('nada se sale de la pantalla en un celular angosto', async () => {
 test('un temporizador se crea y se maneja desde el celular', async () => {
   await operator.locator('#tab-temporizadores').click();
   const phone = await pairPhone();
+  await openMore(phone);
   await phone.locator('#control-tab-tiempo').click();
   await phone.locator('#control-temporizador-nuevo').click();
   await phone.locator('#control-temporizador-guardar').click();
@@ -411,6 +498,7 @@ test('una cuenta atrás hasta una hora usa el reloj de la PC, aunque el del celu
   await phone.locator('#control-nombre').fill('Corrido');
   await phone.locator('#control-pin').fill(await currentPin());
   await phone.locator('#control-vincular').click();
+  await openMore(phone);
   await phone.locator('#control-tab-tiempo').click();
   await phone.locator('#control-temporizador-nuevo').click();
   await phone.locator('#control-temporizador-nombre').fill('Culto');
@@ -472,6 +560,7 @@ test('el canal de control exige el token, y una página ajena no puede abrirlo',
 
 test('desvincular pide confirmación', async () => {
   const phone = await pairPhone();
+  await openMore(phone);
   await phone.locator('#control-salir').click();
   await expect(phone.locator('#control-confirmar')).toBeVisible();
   await expect(phone.locator('#control-tab-biblia')).toBeVisible();
@@ -480,6 +569,7 @@ test('desvincular pide confirmación', async () => {
   await expect(phone.locator('#control-confirmar')).toHaveCount(0);
   await expect(phone.locator('#control-tab-biblia')).toBeVisible();
 
+  await openMore(phone);
   await phone.locator('#control-salir').click();
   await phone.locator('#control-salir-si').click();
   await expect(phone.locator('#control-pin')).toBeVisible();
@@ -548,6 +638,7 @@ test('al cerrar un celular figura sin conexión, y al desvincularse desaparece',
   const phone = await pairPhone();
   const row = operator.locator('#lan-celulares li');
   await expect(row).toContainText('Conectado');
+  await openMore(phone);
   await phone.locator('#control-salir').click();
   await phone.locator('#control-salir-si').click();
   await expect(row).toHaveCount(0);
@@ -603,6 +694,7 @@ test('exportar e importar todo desde el celular lo autoriza la PC', async () => 
     (window as any).ceflyrics.songs.save({ title: 'Cuán grande es Él', author: '', text: 'Señor mi Dios' }),
   );
   const phone = await pairPhone('Celular del sonido');
+  await openMore(phone);
   await phone.locator('#control-tab-datos').click();
   await capture(phone, '1-celular-datos');
 
@@ -653,6 +745,7 @@ test('exportar e importar todo desde el celular lo autoriza la PC', async () => 
 
 test('fotos y videos desde la pestaña Datos, con permiso de la PC', async () => {
   const phone = await pairPhone('Celular de Ana');
+  await openMore(phone);
   await phone.locator('#control-tab-datos').click();
   await capture(phone, '9-celular-medios');
   await phone.locator('#control-datos-medios').setInputFiles([

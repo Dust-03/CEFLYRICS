@@ -1,7 +1,8 @@
 //! Lo que comparten la consola y el control: las vistas previas y los íconos.
 
 use ceflyrics_core::api::MediaItem;
-use ceflyrics_core::state::{MediaKind, OnAirState, Slide, SlideMedia};
+use ceflyrics_core::state::{MediaKind, OnAirState, OutputMode, Slide, SlideMedia};
+use ceflyrics_core::theme::{Background, Theme, default_theme};
 use leptos::html;
 use leptos::prelude::*;
 use wasm_bindgen::prelude::*;
@@ -102,6 +103,17 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         "fullscreen" => {
             r#"<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke-linecap="round" stroke-linejoin="round"/>"#
         }
+        "search" => r#"<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5" stroke-linecap="round"/>"#,
+        "light" => r#"<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>"#,
+        "up" => r#"<path d="m6 14.5 6-6 6 6" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        "down" => r#"<path d="m6 9.5 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        "previous" => r#"<path d="m14.5 6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        "next" => r#"<path d="m9.5 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        "close" => r#"<path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/>"#,
+        "more" => {
+            r#"<rect x="4.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.5"/><rect x="4.5" y="13.5" width="6" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.5"/>"#
+        }
+        "black" => r#"<rect x="3.5" y="5.5" width="17" height="13" rx="2" fill="currentColor"/>"#,
         _ => r#"<path d="M5 6h14M5 11h14M5 16h9" stroke-linecap="round"/>"#,
     };
     view! {
@@ -115,5 +127,66 @@ pub fn Icon(name: &'static str) -> impl IntoView {
             aria-hidden="true"
             inner_html=shape
         ></svg>
+    }
+}
+
+// El color que domina un fondo: el del medio, si es un degradado.
+fn main_color(css: &str) -> Option<&str> {
+    let colors: Vec<&str> = css
+        .match_indices('#')
+        .filter_map(|(start, _)| css.get(start..start + 7))
+        .filter(|color| color[1..].chars().all(|ch| ch.is_ascii_hexdigit()))
+        .collect();
+    colors.get(colors.len().checked_sub(1)? / 2).copied()
+}
+
+/// La sala toma el color de lo que está al aire. Devuelve la foto que la tiñe, si hay una.
+pub fn paint_room(
+    on_air: Signal<OnAirState>,
+    tint: Signal<bool>,
+    fallback: impl Fn() -> Option<Theme> + Send + Sync + 'static,
+) -> Memo<Option<String>> {
+    let backdrop = Memo::new(move |_| {
+        on_air.with(|state| {
+            let slide = state.slide.as_ref();
+            if let Some(media) = slide.and_then(|slide| slide.media.as_ref()) {
+                return Background::Image { url: media.url.clone(), thumb: media.thumb.clone() };
+            }
+            slide.and_then(|slide| slide.theme.clone()).or_else(&fallback).unwrap_or_else(default_theme).background
+        })
+    });
+    let mode = Memo::new(move |_| on_air.with(|state| state.mode));
+    Effect::new(move |_| {
+        let backdrop = backdrop.get();
+        let color = match (tint.get(), mode.get(), &backdrop) {
+            (false, ..) => "#5a5a5a",
+            (_, OutputMode::Black, _) => "#222222",
+            (_, OutputMode::Wallpaper, _) => "#12403d",
+            (_, _, Background::Css { value }) => main_color(value).unwrap_or("#5a5a5a"),
+            _ => "#444444",
+        };
+        let root = document().document_element().and_then(|root| root.dyn_into::<web_sys::HtmlElement>().ok());
+        if let Some(root) = root {
+            let _ = root.style().set_property("--sala-color", color);
+        }
+    });
+    Memo::new(move |_| match backdrop.get() {
+        _ if !tint.get() || matches!(mode.get(), OutputMode::Black | OutputMode::Wallpaper) => None,
+        Background::Image { thumb, .. } | Background::Video { thumb, .. } => thumb,
+        Background::Css { .. } => None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn la_sala_toma_el_color_del_medio_del_degradado() {
+        assert_eq!(main_color("linear-gradient(160deg, #2b1b4d, #a2415f 60%, #f0a04b)"), Some("#a2415f"));
+        assert_eq!(main_color("radial-gradient(circle at 50% 40%, #1b2440, #05070d 75%)"), Some("#1b2440"));
+        assert_eq!(main_color("#000000"), Some("#000000"));
+        assert_eq!(main_color("red"), None);
+        assert_eq!(main_color("#ñandú é"), None);
     }
 }

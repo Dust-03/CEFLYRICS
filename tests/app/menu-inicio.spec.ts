@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { electron } from './programa';
+import { electron, RUST_EXE } from './programa';
 
 let dir: string;
 let app: ElectronApplication;
@@ -94,9 +94,12 @@ test('una letra sin guardar no se pierde al abrir otra sin avisar', async () => 
   await operator.locator('#cancion-seguir').click();
   await expect(operator.locator('#cancion-letra')).toHaveValue('A medio escribir');
 
-  await operator.locator('button.song').first().click();
+  // En Rust la lista y la canción se ven de a una: se sale con "‹ Canciones".
+  const leave = operator.locator(RUST_EXE ? '#cancion-volver' : 'button.song').first();
+  await leave.click();
   await expect(operator.locator('#cancion-letra')).toHaveValue('A medio escribir');
   await operator.locator('#cancion-descartar').click();
+  if (RUST_EXE) await operator.locator('button.song').first().click();
   await expect(operator.locator('#cancion-diapositivas')).toBeVisible();
 
   // Descartar para empezar otra nueva deja el formulario vacío.

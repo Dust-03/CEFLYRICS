@@ -6,85 +6,247 @@ body,
 }
 
 .remote.s-remoto {
-  display: grid;
-  touch-action: manipulation;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100vh;
   height: 100dvh;
+  padding: 10px 14px 0;
+  overflow: hidden;
+  touch-action: manipulation;
   background: var(--bg);
+  transition: background-color 0.6s;
 }
 
-header.s-remoto {
-  padding: 8px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+[hidden].s-remoto {
+  display: none !important;
 }
 
-.screen-row.s-remoto {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px;
+header.s-remoto,
+.pair.s-remoto,
+.actions.s-remoto,
+nav.s-remoto {
+  flex: none;
+}
+
+.grab.s-remoto {
+  display: flex;
   gap: 8px;
 }
 
-/* Luz de tally, como en la consola: roja mientras la salida muestra algo. */
-.preview.s-remoto {
+.find.s-remoto {
+  position: relative;
+  flex: 1;
   min-width: 0;
-  padding: 2px;
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  transition: border-color 0.2s var(--ease);
 }
 
-.preview.lit.s-remoto {
-  border-color: var(--live);
+.find.s-remoto svg {
+  position: absolute;
+  top: 14px;
+  left: 13px;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+  pointer-events: none;
 }
 
-.modes.s-remoto {
+.find.s-remoto input:where(.s-remoto) {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px 0 41px;
+  border-radius: 24px;
+}
+
+.grab.s-remoto button:where(.s-remoto) {
   display: grid;
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 4px;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  min-width: 62px;
+  padding: 0 4px;
+  font-size: 13px;
+  background: none;
 }
 
-/* Tapas de tecla, como los botones debajo de Al aire. */
-.modes.s-remoto button:where(.s-remoto) {
-  padding: 2px;
-  overflow: hidden;
-  font-size: 13px;
+.grab.s-remoto button:where(.s-remoto) svg {
+  width: 21px;
+  height: 21px;
+}
+
+/* La vista previa y lo que está al aire, una al lado de la otra. */
+.pair.s-remoto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.pair.s-remoto h2:where(.s-remoto) {
+  margin: 0 0 4px;
+  font-family: var(--font-ui);
+  font-size: 14px;
   font-weight: 600;
+}
+
+.pair.s-remoto h2.lit:where(.s-remoto)::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  content: '';
+  background: var(--live);
+  border-radius: 50%;
+}
+
+.pair.s-remoto .screen {
+  border-radius: 10px;
+}
+
+.actions.s-remoto {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 52px 64px;
+  gap: 8px;
+}
+
+.actions.s-remoto button:where(.s-remoto) {
+  height: 52px;
+  padding: 0;
+}
+
+.actions.s-remoto .step:where(.s-remoto) {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.actions.s-remoto .send:where(.s-remoto) {
+  font-size: 19px;
+  font-weight: 700;
+  border-radius: 26px;
+}
+
+.actions.s-remoto .mode:where(.s-remoto) {
+  font-size: 14px;
+  border-radius: 14px;
+}
+
+.big.s-remoto .actions:where(.s-remoto) {
+  margin-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.mode.s-remoto {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-bottom-width: 3px;
+}
+
+/* Con un temporizador en marcha: se saca o se detiene desde cualquier pestaña. */
+.remote.s-remoto .running {
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.remote.s-remoto .run {
+  min-height: 48px;
+}
+
+.remote.s-remoto .run .name {
+  flex: 1;
+  font-size: 14px;
+}
+
+.remote.s-remoto .run button {
+  min-height: 40px;
+  border-radius: 20px;
 }
 
 .offline.s-remoto {
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--live);
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--live-text);
   text-align: center;
 }
 
 main.s-remoto {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
-  padding: 8px;
+  min-height: 0;
+  padding: 3px;
+  margin: 0 -3px;
   overflow-y: auto;
+  scrollbar-width: none;
 }
 
-.search.s-remoto {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
+main.s-remoto > :where(.s-remoto) {
+  flex: none;
+}
+
+.top.s-remoto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
 }
 
 input.s-remoto,
 select.s-remoto {
-  min-height: 42px;
+  min-height: 44px;
   font-size: 16px;
 }
 
 h2.s-remoto {
   margin: 2px 0;
+}
+
+.hit.s-remoto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
   font-size: 16px;
+  text-align: left;
+}
+
+.hit.s-remoto svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.modes.s-remoto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.modes.s-remoto button:where(.s-remoto) {
+  min-height: 52px;
+}
+
+.tiles.s-remoto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tiles.s-remoto button:where(.s-remoto) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 88px;
+  padding: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  border-radius: 14px;
+}
+
+.tiles.s-remoto svg {
+  width: 26px;
+  height: 26px;
 }
 
 h3.s-remoto {
@@ -96,7 +258,8 @@ h3.s-remoto {
 
 .back.s-remoto {
   align-self: start;
-  padding: 6px 12px;
+  min-height: 44px;
+  padding: 6px 14px 6px 10px;
 }
 
 .grid.s-remoto {
@@ -105,21 +268,21 @@ h3.s-remoto {
 }
 
 .books.s-remoto {
-  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
 }
 
 /* Como en la consola: tarjeta neutra con la franja del color de su grupo. */
 .book.s-remoto {
   position: relative;
-  padding: 11px 4px 11px 13px;
+  min-height: 44px;
+  padding: 0 2px 0 13px;
   font-weight: 600;
   text-align: left;
-  background: var(--surface);
 }
 
 .book.s-remoto::after {
   position: absolute;
-  inset: 6px auto 6px 5px;
+  inset: 9px auto 9px 5px;
   width: 3px;
   content: '';
   background: var(--group);
@@ -131,7 +294,9 @@ h3.s-remoto {
 }
 
 .numbers.s-remoto button:where(.s-remoto) {
-  padding: 11px 0;
+  min-height: 46px;
+  padding: 0;
+  font-weight: 600;
 }
 
 .photos.s-remoto {
@@ -165,7 +330,9 @@ h3.s-remoto {
 }
 
 .heading.s-remoto {
-  min-height: 40px;
+  display: grid;
+  align-items: center;
+  min-height: 48px;
   padding-right: 46px;
 }
 
@@ -175,8 +342,8 @@ h3.s-remoto {
   right: 2px;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   color: var(--muted);
   background: transparent;
@@ -185,10 +352,6 @@ h3.s-remoto {
 
 .star.s-remoto svg:where(.s-remoto) {
   fill: none;
-}
-
-.star.saved.s-remoto {
-  color: var(--accent);
 }
 
 .star.saved.s-remoto svg:where(.s-remoto) {
@@ -202,7 +365,7 @@ h3.s-remoto {
 }
 
 .starred.s-remoto .photo:where(.s-remoto) + .star.saved:where(.s-remoto) {
-  color: var(--accent);
+  color: #fff;
 }
 
 .photo.s-remoto {
@@ -219,10 +382,23 @@ h3.s-remoto {
   object-fit: cover;
 }
 
-.photo.on.s-remoto,
+/* Aro: lo elegido. Lleno de rojo: lo que este celular dejó al aire. */
+.photo.on.s-remoto {
+  outline: 3px solid var(--accent);
+}
+
 .row.on.s-remoto {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.row.air.s-remoto,
+.row.air.s-remoto small:where(.s-remoto),
+.row.air.s-remoto + .star:where(.s-remoto) {
+  color: var(--on-live);
+}
+
+.row.air.s-remoto {
+  background: var(--live);
 }
 
 ul.s-remoto {
@@ -238,19 +414,17 @@ ul.s-remoto {
   gap: 3px;
   width: 100%;
   padding: 10px 12px;
-  font-family: var(--font-text);
-  font-size: 15px;
+  min-height: 48px;
+  align-content: center;
+  font-size: 16px;
   line-height: 1.4;
   text-align: left;
 }
 
 .row.s-remoto small:where(.s-remoto) {
-  font-family: var(--font-ui);
+  font-size: 13.5px;
   font-weight: 600;
-}
-
-.row.s-remoto small:where(.s-remoto) {
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .lyrics.s-remoto {
@@ -261,7 +435,7 @@ ul.s-remoto {
   display: grid;
   gap: 8px;
   padding: 10px 12px;
-  background: var(--surface);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
@@ -343,7 +517,7 @@ ul.s-remoto {
 
 .timer-error.s-remoto {
   margin: 0;
-  color: var(--live);
+  color: var(--live-text);
 }
 
 .empty.s-remoto {
@@ -351,15 +525,6 @@ ul.s-remoto {
   text-align: center;
 }
 
-footer.s-remoto {
-  display: grid;
-  gap: 6px;
-  padding: 8px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-}
-
-.send.s-remoto,
 .stepper.s-remoto button:where(.s-remoto) {
   min-height: 52px;
   overflow: hidden;
@@ -383,22 +548,49 @@ footer.s-remoto {
 
 nav.s-remoto {
   display: grid;
-  grid-template-columns: repeat(5, minmax(min-content, 1fr)) 34px 34px;
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0 -14px;
+  padding: 4px 6px max(6px, env(safe-area-inset-bottom));
+  background: var(--panel);
 }
 
-/* En los celulares más angostos las seis pestañas entran enteras achicando un poco la letra. */
+nav.s-remoto button:where(.s-remoto) {
+  display: grid;
+  gap: 3px;
+  place-items: center;
+  align-content: center;
+  min-height: 54px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--muted);
+  background: none;
+}
+
+nav.s-remoto button.active:where(.s-remoto) {
+  font-weight: 600;
+  color: var(--text);
+}
+
+nav.s-remoto button.active:where(.s-remoto) svg {
+  stroke-width: 2.6;
+}
+
 @media (max-width: 360px) {
+  .remote.s-remoto {
+    padding-inline: 10px;
+  }
+
   nav.s-remoto {
-    gap: 2px;
+    margin: 0 -10px;
+    padding-inline: 2px;
   }
 
   nav.s-remoto button:where(.s-remoto) {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
-/* Datos: misma luz de tally que el aviso de la PC, oro si se lleva algo y rojo si pisa. */
+/* Datos: como el aviso de la PC, rojo si pisa lo que hay. */
 .data.s-remoto {
   display: grid;
   gap: 10px;
@@ -409,14 +601,14 @@ nav.s-remoto {
   display: grid;
   gap: 8px;
   padding: 12px;
-  background: var(--surface);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-left: 3px solid var(--tone);
   border-radius: var(--radius);
 }
 
 .data-card.import.s-remoto {
-  --tone: var(--live);
+  --tone: var(--live-text);
 }
 
 .data-card.s-remoto h3:where(.s-remoto) {
@@ -475,48 +667,52 @@ nav.s-remoto {
 }
 
 .data-note.bad.s-remoto {
-  color: var(--live);
+  color: var(--live-text);
 }
 
 .data-note.wait.s-remoto {
   color: var(--muted);
 }
 
-nav.s-remoto button:where(.s-remoto) {
-  padding: 8px 0;
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
-}
-
-nav.s-remoto button.active:where(.s-remoto) {
-  font-weight: 600;
-  color: var(--on-accent);
-  background: var(--accent);
-}
-
-/* Celular acostado: la pantalla y los botones a la izquierda, la lista a la derecha con todo el alto. */
+/* Celular acostado: lo de elegir a la derecha, con todo el alto; lo demás, a la izquierda. */
 @media (orientation: landscape) and (max-height: 540px) {
   .remote.s-remoto {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  }
-
-  header.s-remoto,
-  footer.s-remoto {
-    grid-column: 1;
-    border: 0;
-    border-right: 1px solid var(--line);
-  }
-
-  header.s-remoto {
-    overflow-y: auto;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 2fr) minmax(0, 3fr);
+    padding: 10px max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
   }
 
   main.s-remoto {
-    grid-area: 1 / 2 / 3 / 3;
+    grid-area: 1 / 2 / 5 / 3;
+  }
+
+  /* Un solo renglón: con dos en marcha se desliza. */
+  .remote.s-remoto .running {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .remote.s-remoto .run {
+    flex: none;
+  }
+
+  .remote.s-remoto .run .name,
+  .remote.s-remoto .run .pause {
+    display: none;
+  }
+
+  .pair.s-remoto {
+    align-content: center;
+  }
+
+  nav.s-remoto {
+    margin: 0;
+    background: none;
+  }
+
+  nav.s-remoto button:where(.s-remoto) {
+    min-height: 48px;
+    font-size: 12px;
   }
 }

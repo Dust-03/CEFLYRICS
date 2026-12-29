@@ -2,7 +2,6 @@ use ceflyrics_core::api::{Song, SongInput, SongSummary};
 use ceflyrics_core::lan::MAX_SONG_RESULTS;
 use ceflyrics_core::song_text::{label_name, to_song_text};
 use ceflyrics_core::state::Slide;
-use gloo_timers::callback::Timeout;
 use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -30,7 +29,6 @@ pub fn scroll_to(list: NodeRef<html::Ol>, index: Option<usize>) {
 #[derive(Clone, Copy)]
 struct Songs {
     console: Console,
-    query: RwSignal<String>,
     songs: RwSignal<Vec<SongSummary>>,
     song: RwSignal<Option<Song>>,
     selected: RwSignal<Option<usize>>,
@@ -45,13 +43,11 @@ struct Songs {
     remove_error: RwSignal<&'static str>,
     error: RwSignal<String>,
     slides: NodeRef<html::Ol>,
-    typing: StoredValue<Option<Timeout>, LocalStorage>,
 }
 
 impl Songs {
     async fn refresh(self) {
-        self.typing.set_value(None);
-        bridge::load(self.songs, "songs.list", json!([self.query.get_untracked()])).await;
+        bridge::load(self.songs, "songs.list", json!([""])).await;
     }
 
     // Una letra con cambios no se pierde sin avisar.
@@ -96,11 +92,27 @@ impl Songs {
         if self.form.with_untracked(Option::is_some) {
             return;
         }
-        self.song.set(None);
-        self.selected.set(None);
-        self.confirm_delete.set(false);
-        self.query.set(String::new());
+        self.close();
         spawn_local(self.refresh());
+    }
+
+    /// Vuelve a la lista.
+    fn close(self) {
+        self.unless_dirty(move || {
+            self.form.set(None);
+            self.song.set(None);
+            self.selected.set(None);
+            self.confirm_delete.set(false);
+        });
+    }
+
+    fn focus_slides(self) {
+        // Recién dibujadas: en el próximo cuadro ya se pueden enfocar.
+        request_animation_frame(move || {
+            if let Some(slides) = self.slides.get_untracked() {
+                let _ = slides.focus();
+            }
+        });
     }
 
     fn edit(self, form: SongInput) {
@@ -118,6 +130,7 @@ impl Songs {
                 Ok(id) => {
                     self.refresh().await;
                     self.show(id).await;
+                    self.console.film_rev.update(|rev| *rev += 1);
                 }
                 Err(error) => self.error.set(error),
             }
@@ -212,7 +225,6 @@ pub fn SongsPanel() -> impl IntoView {
     let console = expect_context::<Console>();
     let state = Songs {
         console,
-        query: RwSignal::new(String::new()),
         songs: RwSignal::new(Vec::new()),
         song: RwSignal::new(None),
         selected: RwSignal::new(None),
@@ -224,9 +236,8 @@ pub fn SongsPanel() -> impl IntoView {
         remove_error: RwSignal::new(""),
         error: RwSignal::new(String::new()),
         slides: NodeRef::new(),
-        typing: StoredValue::new_local(None),
     };
-    let Songs { query, songs, song, form, .. } = state;
+    let Songs { songs, song, selected, form, .. } = state;
     // Al importar se vuelve a pedir la lista, sin tocar lo que está abierto o a medio escribir.
     Effect::new(move |_| {
         console.library_rev.track();
@@ -237,26 +248,36 @@ pub fn SongsPanel() -> impl IntoView {
     Effect::new(move |_| {
         if let Some(id) = console.open_song.get() {
             console.open_song.set(None);
-            state.open(id);
+            state.unless_dirty(move || {
+                spawn_local(async move {
+                    state.show(id).await;
+                    state.focus_slides();
+                });
+            });
+        }
+    });
+    // La tira y las flechas también pasan diapositivas: la lista las sigue.
+    Effect::new(move |_| {
+        let key = console.preview.with(|item| item.as_ref().and_then(|item| item.key.clone()));
+        let Some((id, index)) = key.as_deref().and_then(|key| key.strip_prefix("song:")?.split_once(':')) else {
+            return;
+        };
+        let (id, index) = (id.parse::<i64>().ok(), index.parse::<usize>().ok());
+        if id == song.with_untracked(|song| song.as_ref().map(|song| song.id)) && index != selected.get_untracked() {
+            selected.set(index);
+            scroll_to(state.slides, index);
         }
     });
 
     let list = move || {
         let items = songs.get();
         if items.is_empty() {
-            let message = move || {
-                if query.with(String::is_empty) {
-                    "Todavía no hay canciones"
-                } else {
-                    "No hay canciones con esa búsqueda"
-                }
-            };
-            return v! { <li class="empty">{message}</li> }.into_any();
+            return v! { <li class="empty">"Todavía no hay canciones"</li> }.into_any();
         }
         let more = (items.len() >= MAX_SONG_RESULTS).then(|| {
             v! {
                 <li class="hint more">
-                    {format!("La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribí más del título o de la letra.")}
+                    {format!("La lista muestra hasta {MAX_SONG_RESULTS} canciones. Si no ves la que buscás, escribí su título o parte de la letra en el buscador de arriba.")}
                 </li>
             }
         });
@@ -280,19 +301,12 @@ pub fn SongsPanel() -> impl IntoView {
     let is_editing = Memo::new(move |_| form.with(Option::is_some));
 
     v! {
-        <div class="panel">
-            <div class="list">
+        <div class="panel" class:deep=move || is_editing.get() || song.with(Option::is_some)>
+            <div class="top">
+                <button id="cancion-volver" class="back" on:click=move |_| state.close()>"‹ Canciones"</button>
                 <button id="cancion-nueva" class="primary" on:click=move |_| state.start_new()>"+ Nueva canción"</button>
-                <input
-                    id="cancion-buscar"
-                    type="search"
-                    placeholder="Buscar por título o letra"
-                    prop:value=query
-                    on:input:target=move |event| {
-                        query.set(event.target().value());
-                        state.typing.set_value(Some(Timeout::new(90, move || spawn_local(state.refresh()))));
-                    }
-                />
+            </div>
+            <div class="list">
                 <ul>{list}</ul>
             </div>
 
@@ -306,7 +320,7 @@ pub fn SongsPanel() -> impl IntoView {
                     } else {
                         v! {
                             <div class="welcome">
-                                <p>"Elegí una canción de la lista, o agregá una nueva pegando la letra."</p>
+                                <p>"Elegí una canción de la lista, buscala arriba o agregá una nueva pegando la letra."</p>
                             </div>
                         }
                             .into_any()

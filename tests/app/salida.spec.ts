@@ -142,6 +142,9 @@ test('los botones de salida cambian de nombre, tecla y acción, y se recuerdan',
     await operator.locator('#tecla-accion-0').selectOption('black');
     await expect(operator.locator('#btn-modo-0')).toHaveText(/Logo\s*F9/);
     await expect(operator.locator('#btn-modo-1 kbd')).toHaveCount(0);
+    // La acción se guarda aparte del nombre y la tecla, y en el botón no se ve.
+    const savedAction = () => operator.evaluate(async () => (await (window as any).ceflyrics.keys.get())[0].action);
+    await expect.poll(savedAction).toBe('black');
 
     await pressKey('operator', 'F9');
     await expect(layerOn('black')).toHaveCount(1);
@@ -265,7 +268,9 @@ test('un video terminado vuelve a empezar solo si se lo manda de nuevo', async (
 test('la salida se ve igual en Electron y en un navegador', async () => {
   await dispatch(operator, { type: 'show-slide', slide: SLIDE });
   await expect(layerOn('text')).toHaveCount(1);
-  await output.waitForTimeout(500); // que termine la transición
+  // Que termine la transición: recién abierta, la ventana puede tardar en dibujar por primera vez.
+  await expect(layerOn('text')).toHaveCSS('opacity', '1');
+  await output.waitForTimeout(500);
   const size = await output.evaluate(() => ({
     width: innerWidth,
     height: innerHeight,
@@ -282,6 +287,7 @@ test('la salida se ve igual en Electron y en un navegador', async () => {
   const page = await context.newPage();
   await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/output/index.html`);
   await page.evaluate((slide) => (window as any).__cefApply({ rev: 1, slide, mode: 'live' }), SLIDE);
+  for (const name of ['background', 'text']) await expect(page.locator(`.cef-${name}`)).toHaveCSS('opacity', '1');
   await page.waitForTimeout(500);
   const inBrowser = await page.screenshot();
 

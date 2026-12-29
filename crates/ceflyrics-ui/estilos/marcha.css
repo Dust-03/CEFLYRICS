@@ -1,0 +1,49 @@
+.running.s-marcha {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.running[hidden].s-marcha {
+  display: none;
+}
+
+.run.s-marcha {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  background: var(--button);
+  border: 2px solid transparent;
+  border-radius: 20px;
+}
+
+/* En rojo, como todo lo que está al aire. */
+.run.shown.s-marcha {
+  border-color: var(--live);
+}
+
+.name.s-marcha {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run.s-marcha time:where(.s-marcha) {
+  padding: 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.run.s-marcha button:where(.s-marcha) {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  background: var(--button);
+  border-radius: 15px;
+}

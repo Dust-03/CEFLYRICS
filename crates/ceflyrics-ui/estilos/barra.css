@@ -1,38 +1,164 @@
-/* La ventana se arrastra desde la barra (data-arrastrar); a la derecha van sus tres botones. */
+/* La ventana se arrastra desde la barra (data-arrastrar), también cuando quedó en su forma chica; a la
+   derecha van sus tres botones. */
 .titlebar.s-barra {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 38px;
-  padding: 0 0 0 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  grid-area: 1 / 1 / 2 / 4;
+  gap: 8px;
+  min-width: 0;
+  margin-right: -16px;
   user-select: none;
 }
 
 .titlebar.fullscreen.s-barra {
-  padding-right: 12px;
+  margin-right: 0;
 }
 
-.label.s-barra {
-  flex: none;
-  font-size: 12px;
-  font-weight: 650;
+[hidden].s-barra {
+  display: none !important;
+}
+
+.full.s-barra {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 12px;
+}
+
+.slim.s-barra {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  /* Compensa los botones de la ventana: queda en el medio. */
+  padding: 4px 0 0 138px;
+}
+
+.fullscreen.s-barra .slim:where(.s-barra) {
+  padding-left: 0;
+}
+
+.slim.s-barra button:where(.s-barra) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 13.5px;
   color: var(--muted);
+  background: transparent;
+  border-radius: 14px;
+}
+
+.slim.s-barra button:where(.s-barra):is(:hover, :focus-visible) {
+  color: var(--text);
+  background: var(--button);
+}
+
+.slim.s-barra svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Con máscara, el logo toma el color del tema. */
+.logo.s-barra {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  background: var(--text);
+  mask: url('./logo-cef.svg') center / contain no-repeat;
+}
+
+.logo.s-barra span:where(.s-barra) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Un temporizador en marcha: del mismo alto que lo demás, con la barra completa o en su forma chica. */
+.titlebar.s-barra > .running {
+  align-items: center;
+  align-self: flex-start;
+  /* Nunca tapa el buscador ni los atajos: si hay muchos en marcha, se desplaza. */
+  max-width: calc(100% - 624px);
+  height: 40px;
+  margin-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.titlebar.s-barra .run {
+  flex: none;
+  height: 40px;
+}
+
+.titlebar.s-barra .run .name {
+  max-width: 110px;
+}
+
+/* Con la barra en su forma chica, igual de baja que ella. */
+.slim.s-barra:not([hidden]) ~ .running {
+  height: 32px;
+  margin-top: 2px;
+}
+
+.slim.s-barra:not([hidden]) ~ .running .run {
+  height: 32px;
+}
+
+.slim.s-barra:not([hidden]) ~ .running .run button {
+  min-height: 24px;
+}
+
+/* En una ventana angosta quedan la hora, sacarlo y detenerlo: el resto está en Temporizadores. */
+@media (max-width: 1199px) {
+  .titlebar.s-barra .run {
+    gap: 2px;
+    padding: 0 2px 0 8px;
+  }
+
+  .titlebar.s-barra .run button {
+    padding: 0 8px;
+  }
+
+  .titlebar.s-barra .run .name,
+  .titlebar.s-barra .run .pause {
+    display: none;
+  }
+}
+
+.tool.s-barra {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+}
+
+.tool.s-barra svg {
+  width: 20px;
+  height: 20px;
 }
 
 select.s-barra {
   flex: none;
-  height: 28px;
-  padding: 0 8px;
-  font-size: 12px;
-  background: var(--surface-2);
+  height: 38px;
+  padding: 0 10px;
+  font-size: 14px;
+  background: transparent;
   border-color: transparent;
-  border-radius: 999px;
+  border-radius: 19px;
 }
 
 .chips.s-barra {
   display: flex;
+  flex: 1;
   gap: 6px;
   min-width: 0;
   overflow-x: auto;
@@ -44,14 +170,14 @@ select.s-barra {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: 6px;
-  min-width: 110px;
-  max-width: 240px;
-  height: 28px;
-  padding: 0 10px 0 4px;
-  font-size: 12px;
+  gap: 7px;
+  min-width: 96px;
+  max-width: 190px;
+  height: 38px;
+  padding: 0 13px 0 6px;
+  font-size: 14px;
   background: var(--button);
-  border-radius: 999px;
+  border-radius: 19px;
 }
 
 /* Una cita cortada no sirve: el versículo siempre se ve entero. */
@@ -60,7 +186,7 @@ select.s-barra {
 }
 
 .chip.s-barra:hover {
-  background: color-mix(in srgb, var(--accent) 14%, var(--button));
+  background: var(--button-hover);
 }
 
 .chip.dragging.s-barra {
@@ -77,12 +203,11 @@ select.s-barra {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 20px;
+  width: 34px;
+  height: 26px;
   overflow: hidden;
-  color: var(--accent);
-  background: var(--bg);
-  border-radius: 5px;
+  background: var(--surface-2);
+  border-radius: 13px;
 }
 
 .thumb.s-barra svg {
@@ -106,7 +231,7 @@ select.s-barra {
 
 .peek.s-barra {
   position: fixed;
-  top: 42px;
+  top: 62px;
   z-index: 50;
   display: grid;
   gap: 6px;
@@ -148,7 +273,8 @@ select.s-barra {
 .window-buttons.s-barra {
   display: flex;
   flex: none;
-  align-self: stretch;
+  align-self: start;
+  height: 32px;
   margin-left: auto;
 }
 

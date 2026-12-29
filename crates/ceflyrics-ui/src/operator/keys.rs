@@ -10,8 +10,19 @@ macro_rules! v { ($($t:tt)*) => { view! { class = "s-teclas", $($t)* } }; }
 #[component]
 pub fn KeysPanel(buttons: RwSignal<Vec<KeyButton>>) -> impl IntoView {
     let draft = RwSignal::new(Vec::<KeyButton>::new());
-    Effect::new(move |_| draft.set(buttons.get()));
-    let save = move || bridge::send("keys.save", json!([draft.get_untracked()]));
+    // Cada guardado vuelve una vez. Con otro en camino no se aplica: pisaría lo recién elegido.
+    let pending = StoredValue::new(0_u32);
+    Effect::new(move |_| {
+        let buttons = buttons.get();
+        pending.update_value(|pending| *pending = pending.saturating_sub(1));
+        if pending.get_value() == 0 {
+            draft.set(buttons);
+        }
+    });
+    let save = move || {
+        pending.update_value(|pending| *pending += 1);
+        bridge::send("keys.save", json!([draft.get_untracked()]));
+    };
     let count = Memo::new(move |_| draft.with(Vec::len));
     let field = move |index: usize| Memo::new(move |_| draft.with(|draft| draft.get(index).cloned()));
 
@@ -101,7 +112,7 @@ pub fn KeysPanel(buttons: RwSignal<Vec<KeyButton>>) -> impl IntoView {
             <header>
                 <h3>"Botones de salida"</h3>
                 <p>
-                    "Son los cuatro botones debajo de la pantalla Al aire. Sus teclas andan con cualquier ventana de CEFLYRICS al frente, también la salida."
+                    "Son los cuatro botones debajo del botón Al aire. Sus teclas andan con cualquier ventana de CEFLYRICS al frente, también la salida."
                 </p>
             </header>
             <ol class="rows" aria-label="Botones de salida">{move || (0..count.get()).map(row).collect_view()}</ol>

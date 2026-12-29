@@ -119,11 +119,13 @@ async function launchRust(exe: string, { env = process.env }: Launch): Promise<E
   });
   const exited = new Promise((done) => child.once('exit', done));
   // Antes de que cargue una pantalla, su página todavía es about:blank y Playwright queda atado a esa.
+  // La dirección ya puede ser la nueva: hasta que cambia el título, no cargó.
   const expected = env.CEF_OUTPUT === 'window' ? 2 : 1;
   const hasLoaded = async () => {
-    const pages = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { type: string; url: string }[];
+    const pages = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Record<string, string>[];
     const views = pages.filter(({ type }) => type === 'page');
-    if (views.length < expected || views.some(({ url }) => url === 'about:blank')) throw new Error('Todavía no cargó');
+    if (views.length < expected || views.some(({ url, title }) => url === 'about:blank' || title === 'about:blank'))
+      throw new Error('Todavía no cargó');
   };
   // Una página que se cayó no le sirve más a Playwright: se le pregunta directo al puerto.
   const evaluateAfterCrash = async (view: string, expression: string) => {

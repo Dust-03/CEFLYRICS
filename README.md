@@ -10,18 +10,28 @@ Lo que cambió en cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - **Biblia:** Reina-Valera 1909, KJV, WEB y BSB incluidas, con búsqueda por cita o palabra y selección por capítulo o versículo.
 - **Actualizaciones:** comprueba versiones nuevas publicadas en GitHub y permite instalarlas desde la app.
 - **Canciones:** letras con diapositivas por verso y coro.
-- **Medios:** fotos y videos, con sonido en la salida.
+- **Medios:** fotos y videos, con sonido en la salida. Se les puede cambiar el nombre.
 - **Atajos:** versículos, canciones y medios guardados con una estrella, a mano en la barra de título con vista previa.
-- **Temporizadores:** por duración o en cuenta atrás hasta una hora.
+- **Temporizadores:** por duración o en cuenta atrás hasta una hora. El que está en marcha se ve en todos los menús, en la
+  PC y en el celular, para sacarlo de la pantalla o detenerlo. Mandar algo al aire saca el que está a pantalla completa.
 - **Estilos:** fuentes, grosor, cursiva, interlineado, contorno, colores y fondos, por separado para Biblia y canciones, con modo claro y oscuro en la consola.
-- **Salida:** se abre sola en el segundo monitor y se adapta a cualquier resolución.
+- **Salida:** a pantalla completa en el segundo monitor, se adapta a cualquier resolución.
 - **Transmisión:** cualquier tele con navegador muestra lo que está al aire, en una dirección fija.
 - **Control desde el celular:** app de Android o navegador, con PIN y un nombre por cada celular.
 - **Importar y exportar:** canciones en TXT, OpenLyrics y JSON de Holyrics, biblias en XML y USFM, y todo junto en un archivo
   para pasarlo a otra PC.
 
 Atajos de teclado: F8 logo, F9 fondo, F10 negro, F11 pantalla completa, Esc quitar. Mandar algo al aire saca el logo, el
-fondo o el negro.
+fondo o el negro. Además, ← y → pasan a la diapositiva anterior o siguiente, `/` va al buscador y M deja solo la pantalla
+(M o Esc devuelve los menús).
+
+El panel, la vista previa, las diapositivas, la barra y el menú de la consola se ocultan; los tres primeros también se
+agrandan arrastrando su orilla. Quedan como se dejaron.
+
+En Configuración, **Abrir con Windows** hace que el programa se abra solo al prender la PC.
+
+De una cosa a otra, la salida pasa fundiendo; el negro es inmediato. Al elegir un versículo de los atajos se abre su
+capítulo, y las flechas pasan a los de al lado.
 
 ## Cómo funciona
 
@@ -38,7 +48,8 @@ se actualiza en todos al instante.
 
 ### En el culto
 
-1. Abrí CEFLYRICS. Si hay un segundo monitor, la salida se abre sola en él.
+1. Abrí CEFLYRICS y tocá **Abrir salida**: si hay un segundo monitor, va ahí. Para que se abra sola, está la casilla
+   **Segundo monitor**, en Configuración.
 2. Elegí un versículo, una canción, una foto o un video: aparece en **Vista previa**, sin salir al
    proyector.
 3. Tocá **Al aire**, o hacé doble clic, para mandarlo. En el celular son dos toques.

@@ -39,6 +39,17 @@ test('al abrir se anima el logo, con todas sus partes, y después se va solo', a
   await expect(splash).toHaveCount(0, { timeout: 8000 });
 });
 
+test('dura unos 5 segundos', async () => {
+  test.skip(!RUST_EXE, 'La de Electron es otra animación');
+  const splash = operator.locator('#inicio');
+  await expect(splash).toBeVisible();
+  const total = await splash.evaluate((node) =>
+    Math.max(...node.getAnimations({ subtree: true }).map((item) => Number(item.effect!.getComputedTiming().endTime))),
+  );
+  expect(total).toBeGreaterThan(4500);
+  expect(total).toBeLessThan(5500);
+});
+
 test('la animación no aparece en la salida', async () => {
   const output = app.windows().find((w) => w.url().includes('output'))!;
   await output.waitForFunction(() => (window as any).__cefOutput);
@@ -47,6 +58,8 @@ test('la animación no aparece en la salida', async () => {
 
 test('una tecla la saltea', async () => {
   await expect(operator.locator('#inicio')).toBeVisible();
+  // Recién abierta, la pantalla puede tardar en dibujar el primer cuadro; el clic ya lo espera solo.
+  await operator.evaluate(() => new Promise(requestAnimationFrame));
   await operator.locator('#biblia-buscar').focus();
   await operator.keyboard.press('j');
   await expect(operator.locator('#inicio')).toHaveCount(0, { timeout: 1000 });

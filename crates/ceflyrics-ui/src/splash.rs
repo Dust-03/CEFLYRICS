@@ -82,9 +82,27 @@ fn dove_pose(dove: &str, degrees: f64) -> String {
 }
 
 // Aletea en la vuelta y, al posarse, cada vez menos hasta plegar el ala como en el logo.
-const WING_BEATS: [f64; 16] =
-    [0.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -44.0, 7.0, -24.0, 4.0, 0.0];
-const FLAP_MS: u32 = 1600;
+const WING_BEATS: [f64; 22] = [
+    0.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -62.0, 10.0, -44.0,
+    7.0, -24.0, 4.0, 0.0,
+];
+const FLAP_MS: u32 = 2550;
+
+// Polvo en el haz del proyector: lugar en la pantalla (%), tamaño (px) y espera (ms).
+const DUST: [(u32, u32, u32, u32); 12] = [
+    (44, 30, 3, 500),
+    (56, 24, 2, 900),
+    (50, 62, 4, 300),
+    (38, 70, 3, 1100),
+    (62, 66, 2, 600),
+    (47, 82, 3, 200),
+    (69, 84, 4, 1200),
+    (31, 88, 2, 700),
+    (58, 44, 3, 1400),
+    (41, 50, 2, 1000),
+    (53, 12, 2, 400),
+    (64, 54, 3, 800),
+];
 
 fn drawing(logo: &Logo) -> String {
     let Logo { ring, dove, cef, letters } = logo;
@@ -102,13 +120,13 @@ fn drawing(logo: &Logo) -> String {
 <linearGradient id="inicio-borde"><stop offset="0.85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <mask id="inicio-escritura" maskUnits="userSpaceOnUse" x="0" y="0" width="6281" height="2828"><rect class="wipe {s}" x="300" y="0" width="3000" height="2828" fill="url(#inicio-borde)"/></mask>
 <clipPath id="inicio-todo"><path d="{ring}"/><path d="{dove}" clip-rule="evenodd"/><path d="{cef}" clip-rule="evenodd"/>{outlines}</clipPath>
-<radialGradient id="inicio-cometa"><stop offset="0" stop-color="#ffdf9a" stop-opacity="0.9"/><stop offset="1" stop-color="#f2b544" stop-opacity="0"/></radialGradient>
-<linearGradient id="inicio-brillo"><stop offset="0" stop-color="#f2b544" stop-opacity="0"/><stop offset="0.45" stop-color="#f2b544"/><stop offset="0.55" stop-color="#fff3d6"/><stop offset="1" stop-color="#f2b544" stop-opacity="0"/></linearGradient>
+<radialGradient id="inicio-cometa"><stop offset="0" stop-color="#ffedc9" stop-opacity="0.9"/><stop offset="1" stop-color="#ffd38a" stop-opacity="0"/></radialGradient>
+<linearGradient id="inicio-brillo"><stop offset="0" stop-color="#ffd38a" stop-opacity="0"/><stop offset="0.5" stop-color="#ffd38a"/><stop offset="1" stop-color="#ffd38a" stop-opacity="0"/></linearGradient>
 </defs>
 <path class="gold {s}" d="{ring}" mask="url(#inicio-pincel)"/>
 <g mask="url(#inicio-escritura)"><path class="white {s}" d="{cef}" fill-rule="evenodd"/></g>
 <circle class="pulse {s}" cx="2367" cy="559" r="260"/>
-<g class="orbit {s}"><circle class="comet {s}" cx="2367" cy="559" r="560" fill="url(#inicio-cometa)"/><path class="gold {s}" d="{dove}" fill-rule="evenodd"/></g>
+<g class="orbit {s}"><g class="flight {s}"><circle class="comet {s}" cx="2367" cy="559" r="560" fill="url(#inicio-cometa)"/><path class="gold {s}" d="{dove}" fill-rule="evenodd"/></g></g>
 {rising}
 <g clip-path="url(#inicio-todo)"><rect class="shine {s}" x="-1600" y="-800" width="1500" height="4400" fill="url(#inicio-brillo)"/></g>"##
     )
@@ -134,10 +152,17 @@ pub fn Splash() -> impl IntoView {
             .iter()
             .map(|degrees| json!({ "d": format!("path(\"{}\")", dove_pose(&logo.dove, *degrees)) }))
             .collect();
-        let options = json!({ "duration": FLAP_MS, "delay": 150, "easing": "linear" });
+        let options = json!({ "duration": FLAP_MS, "delay": 300, "easing": "linear" });
         animate(&dove, &json!(frames).to_string(), &options.to_string());
     });
 
+    let dust = move || {
+        DUST.map(|(x, y, size, wait)| {
+            let place = format!("--x: {x}%; --y: {y}%; --size: {size}px; --wait: {wait}ms");
+            view! { <i class="dust s-inicio" style=place></i> }
+        })
+        .collect_view()
+    };
     view! {
         <Show when=move || !done.get()>
             <div
@@ -147,11 +172,14 @@ pub fn Splash() -> impl IntoView {
                 aria-hidden="true"
                 node_ref=node
                 on:animationend=move |event| {
-                    if event.target() == event.current_target() {
+                    let own = event.target() == event.current_target();
+                    if own && event.animation_name() != "s-inicio-room" {
                         done.set(true);
                     }
                 }
             >
+                <div class="beam s-inicio"></div>
+                {dust}
                 <svg class="logo s-inicio" viewBox="0 0 6281 2828" inner_html=picture.clone()></svg>
             </div>
         </Show>
