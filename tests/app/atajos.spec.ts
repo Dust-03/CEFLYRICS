@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { electron } from './programa';
+import { electron, RUST_EXE } from './programa';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
@@ -225,6 +225,25 @@ test('en la barra de arriba también se arrastra, dentro del tipo elegido', asyn
   await expect(operator.locator('#vista-previa .cef-body')).toHaveText('');
   await operator.keyboard.press('Control+1');
   await expect(operator.locator('#vista-previa .cef-title')).toContainText('Salmos 23:3');
+});
+
+test('la vista previa de un atajo flota debajo de él y no mueve nada', async () => {
+  test.skip(!RUST_EXE, 'Es del diseño de la versión en Rust');
+  await saveVerse();
+  const chip = operator.locator('#barra-atajos [data-atajo-barra]').first();
+  const menu = operator.locator('#tab-biblia');
+  const before = await menu.boundingBox();
+  await chip.hover();
+  const peek = operator.getByRole('tooltip');
+  await expect(peek.locator('.cef-title')).toContainText('Juan 3:16');
+  const [button, card] = [(await chip.boundingBox())!, (await peek.boundingBox())!];
+  expect(card.y - (button.y + button.height)).toBeGreaterThanOrEqual(0);
+  expect(card.y - (button.y + button.height)).toBeLessThan(30);
+  expect(card.x).toBeLessThan(button.x + button.width);
+  expect(card.x + card.width).toBeGreaterThan(button.x);
+  expect(await menu.boundingBox()).toEqual(before);
+  await operator.mouse.move(400, 500);
+  await expect(peek).toHaveCount(0);
 });
 
 test('borrar la canción la saca de los atajos', async () => {

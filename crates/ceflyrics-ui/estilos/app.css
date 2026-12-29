@@ -44,7 +44,8 @@
   }
 }
 
-.shell.s-app > :not(.glow) {
+/* La vista previa de un atajo flota: acá adentro ocuparía un renglón y empujaría todo. */
+.shell.s-app > :not(.glow, .peek) {
   position: relative;
   z-index: 1;
 }

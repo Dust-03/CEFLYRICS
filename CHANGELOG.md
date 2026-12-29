@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.4.1
+
+- Corregido: al pasar el mouse por un atajo de la barra, la vista previa aparece debajo de él, sin mover el resto del programa.
+
 ## 2.4.0
 
 - Botones de salida propios: además de los cuatro de siempre se agregan otros, hasta 16, que muestran un texto, una foto o un video. Apretar otra vez el mismo saca lo que puso. Aparecen también en el celular.
