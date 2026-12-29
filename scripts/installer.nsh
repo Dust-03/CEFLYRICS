@@ -26,10 +26,52 @@
   ${endif}
 !macroend
 
+; Una actualización corre sin ventanas. Sin este cartel parece que no pasa nada, y quien vuelve a abrir
+; el programa lo deja en uso justo cuando hay que reemplazarlo.
+!macro customInit
+  ${if} ${isUpdated}
+  ${andIf} ${Silent}
+    InitPluginsDir
+    ; 76 es el renglón de arriba; en cada uno entra poco más que esto.
+    Banner::show /set 76 "Actualizando CEFLYRICS a la ${VERSION}..." "No lo abras todavía."
+  ${endIf}
+!macroend
+
+; Si el programa está en uso, la plantilla reintenta un rato y sigue de largo con el .exe viejo. Acá se
+; mira qué versión quedó y, si no es la nueva, se cierra el programa y se copia de nuevo.
+!macro ensureNewVersion
+  StrCpy $R5 0
+  ${do}
+    ClearErrors
+    GetDLLVersion "$appExe" $R7 $R8
+    ${if} ${Errors}
+      StrCpy $R9 ""
+    ${else}
+      IntOp $R6 $R7 >> 16
+      IntOp $R7 $R7 & 0xFFFF
+      IntOp $R8 $R8 >> 16
+      StrCpy $R9 "$R6.$R7.$R8"
+    ${endIf}
+    ${if} $R9 == "${VERSION}"
+      ${exitDo}
+    ${endIf}
+    ${if} $R5 >= 5
+      MessageBox MB_OK|MB_ICONEXCLAMATION "No se pudo reemplazar CEFLYRICS porque está en uso.$\r$\n$\r$\nReiniciá la PC y volvé a instalarlo. Tus canciones y medios no se tocaron."
+      ${exitDo}
+    ${endIf}
+    IntOp $R5 $R5 + 1
+    !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 1
+    Sleep 1000
+    SetOutPath $INSTDIR
+    Nsis7z::Extract "$PLUGINSDIR\app-$packageArch.7z"
+  ${loop}
+!macroend
+
 ; Sin esta regla, si nadie responde el aviso de Windows la app queda bloqueada en silencio y las
 ; teles no llegan. Se borra primero lo que hubiera con ese nombre, porque un bloqueo le gana a un
 ; permiso. Vale para cualquier perfil de red: muchas PC tienen la red marcada como pública.
 !macro customInstall
+  !insertmacro ensureNewVersion
   !insertmacro installWebView2
   nsExec::Exec 'netsh advfirewall firewall delete rule name="CEFLYRICS"'
   Pop $0
@@ -38,6 +80,16 @@
   Pop $0
   nsExec::Exec 'netsh advfirewall firewall add rule name="CEFLYRICS" dir=in action=allow protocol=TCP profile=any enable=yes program="$INSTDIR\CEFLYRICS.exe"'
   Pop $0
+
+  ${if} ${isUpdated}
+  ${andIf} ${Silent}
+    Banner::destroy
+    ; Hubo que cerrarle el programa a alguien: se le devuelve abierto.
+    ${if} $R5 > 0
+    ${andIfNot} ${isForceRun}
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "--updated"
+    ${endIf}
+  ${endIf}
 !macroend
 
 !macro customUnInstall

@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.4.2
+
+- Corregido: si se abría el programa mientras se actualizaba, quedaba la versión anterior y después decía "No se pudo descargar". Ahora se instala igual.
+- Mientras se actualiza se ve un cartel, para saber que está trabajando.
+
 ## 2.4.1
 
 - Corregido: al pasar el mouse por un atajo de la barra, la vista previa aparece debajo de él, sin mover el resto del programa.

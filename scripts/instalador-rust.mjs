@@ -10,6 +10,9 @@ import { build, Platform } from 'electron-builder';
 process.chdir(resolve(import.meta.dirname, '..'));
 const version = /^version = "(.+)"/m.exec(readFileSync('crates/ceflyrics-app/Cargo.toml', 'utf8'))[1];
 const folder = resolve('out-rust/CEFLYRICS');
+// El instalador compara la versión del .exe con la suya: con uno viejo adentro nunca coincidirían.
+if (!readFileSync('target/release/CEFLYRICS.exe').includes(Buffer.from(`${version}\0`, 'utf16le')))
+  throw new Error(`target/release/CEFLYRICS.exe no es la ${version}: falta compilarlo`);
 
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
