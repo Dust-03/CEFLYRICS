@@ -197,7 +197,7 @@ pub fn Data() -> impl IntoView {
             <div class="data-card">
                 <h3>"Exportar todo"</h3>
                 <p>
-                    "Baja a este celular una copia de las canciones, medios, estilos, cuentas regresivas, atajos y biblias importadas."
+                    "Baja a este celular una copia de las canciones, medios, estilos, cuentas regresivas, atajos, botones de salida y biblias importadas."
                 </p>
                 <button id="control-exportar" class="primary" disabled=busy on:click=export_all>"Exportar todo"</button>
             </div>

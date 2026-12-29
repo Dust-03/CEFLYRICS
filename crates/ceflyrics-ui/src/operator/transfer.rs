@@ -240,7 +240,7 @@ pub fn TransferPanel() -> impl IntoView {
             <section>
                 <h3>"Todo"</h3>
                 <p>
-                    "Un solo archivo con canciones, medios, estilos, temporizadores, atajos y biblias importadas, para pasarlo a otra PC."
+                    "Un solo archivo con canciones, medios, estilos, temporizadores, atajos, botones de salida y biblias importadas, para pasarlo a otra PC."
                 </p>
                 {everything}
             </section>

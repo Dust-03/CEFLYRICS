@@ -307,6 +307,8 @@ test('desde cualquier pestaña del celular se saca y se detiene el temporizador'
   }
   await strip.locator('[data-sacar]').click();
   await expect(output.locator('.cef-timer.cef-on')).toHaveCount(0);
+  await strip.locator('[data-poner="esquina"]').click();
+  await expect(output.locator('.cef-timer.cef-on.cef-timer-corner')).toHaveCount(1);
   await strip.locator('[data-detener]').click();
   await expect(strip).toBeHidden();
 });
@@ -355,6 +357,25 @@ test('los botones de salida que se cambian en la PC aparecen solos en el celular
   await expect(phone.getByRole('button', { name: 'Tapar' })).toBeVisible();
   await operator.evaluate((buttons) => window.ceflyrics.keys.save(buttons), before);
   await expect(phone.getByRole('button', { name: 'Tapar' })).toHaveCount(0);
+});
+
+test('un botón propio de la PC muestra su texto desde el celular', async () => {
+  test.skip(!RUST_EXE, 'Es del diseño de la versión en Rust');
+  const phone = await pairPhone();
+  await openMore(phone);
+  const before = await operator.evaluate(async () => {
+    const buttons = await window.ceflyrics.keys.get();
+    const own = { label: 'Aviso', key: 'F2', action: 'text', text: 'Silenciá el celular' };
+    await window.ceflyrics.keys.save([...buttons, own as unknown as (typeof buttons)[number]]);
+    return buttons;
+  });
+  const button = phone.getByRole('button', { name: 'Aviso' });
+  await button.click();
+  await expect(output.locator('.cef-text.cef-on .cef-body')).toHaveText('Silenciá el celular');
+  await expect(button).toHaveClass(/primary/);
+  await button.click();
+  await expect(output.locator('.cef-text.cef-on')).toHaveCount(0);
+  await operator.evaluate((buttons) => window.ceflyrics.keys.save(buttons), before);
 });
 
 test('las fotos se ven y salen al aire, y los modos funcionan', async () => {

@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { electron } from './programa';
+import { electron, RUST_EXE } from './programa';
 
 const VIDEO = 'tests/.media/patron-prueba-8s.mp4';
 const FFMPEG = 'node_modules/ffmpeg-static/ffmpeg.exe';
@@ -147,11 +147,13 @@ test('un video se reproduce de verdad en la salida', async () => {
   const first = await time();
   await expect.poll(time).toBeGreaterThan(first);
   expect(await player.evaluate((el: HTMLVideoElement) => el.muted)).toBe(false);
-  // Las vistas de la consola no decodifican: solo el proyector reproduce.
-  const playing = await operator.evaluate(
-    () => [...document.querySelectorAll('video')].filter((v) => !v.paused).length,
+  // En la consola corre solo lo que está al aire, sin sonido. En la de Electron, nada.
+  const playing = await operator.evaluate(() =>
+    [...document.querySelectorAll('video')]
+      .filter((v) => !v.paused)
+      .map((v) => [v.closest('#vista-aire') !== null, v.muted, v.currentTime > 0.1]),
   );
-  expect(playing).toBe(0);
+  expect(playing).toEqual(RUST_EXE ? [[true, true, true]] : []);
 
   // Saltar exige que el protocolo de medios sirva rangos.
   await player.evaluate((el: HTMLVideoElement) => {

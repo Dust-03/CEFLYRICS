@@ -1,11 +1,13 @@
-//! Los temporizadores que están contando, a la vista en cualquier menú: se pausan, se sacan de la
-//! pantalla o se detienen sin ir a buscarlos. Lo usan la consola y el celular.
+//! Los temporizadores que están contando, a la vista en cualquier menú: se pausan, se ponen y se
+//! sacan de la pantalla o se detienen sin ir a buscarlos. Lo usan la consola y el celular.
 
 use std::time::Duration;
 
 use ceflyrics_core::state::{Action, OnAirState};
-use ceflyrics_core::timers::{TimerConfig, TimerKind, format_remaining, remaining_ms};
+use ceflyrics_core::timers::{TimerConfig, TimerKind, TimerLayout, format_remaining, remaining_ms};
 use leptos::prelude::*;
+
+use crate::common::Icon;
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-marcha", $($t)* } }; }
 
@@ -38,8 +40,10 @@ pub fn RunningTimers(
         let id = StoredValue::new(id);
         let is_this = move |other: &str| id.with_value(|id| id == other);
         let run = Memo::new(move |_| on_air.with(|state| state.timers.iter().find(|run| is_this(&run.id)).cloned()));
-        let shown =
-            Memo::new(move |_| on_air.with(|state| state.shown_timer.as_ref().is_some_and(|shown| is_this(&shown.id))));
+        let layout = Memo::new(move |_| {
+            on_air.with(|state| state.shown_timer.as_ref().filter(|shown| is_this(&shown.id)).map(|shown| shown.layout))
+        });
+        let shown = move || layout.with(Option::is_some);
         let paused = Memo::new(move |_| run.with(|run| run.as_ref().is_some_and(|run| run.ends_at.is_none())));
         // Hasta una hora no se pausa: el reloj no se detiene.
         let can_pause = Memo::new(move |_| {
@@ -68,7 +72,7 @@ pub fn RunningTimers(
             })
         };
         let hide = move || {
-            shown.get().then(|| {
+            shown().then(|| {
                 v! {
                     <button data-sacar="" title="Lo saca de la pantalla. Sigue contando" on:click=move |_| dispatch(Action::TimerHide)>
                         "Sacar"
@@ -76,11 +80,28 @@ pub fn RunningTimers(
                 }
             })
         };
+        let place = move |target: TimerLayout, name: &'static str, icon: &'static str, label: &'static str| {
+            v! {
+                <button
+                    class="place"
+                    class:live=move || layout.get() == Some(target)
+                    data-poner=name
+                    aria-label=label
+                    aria-pressed=move || (layout.get() == Some(target)).to_string()
+                    title=label
+                    on:click=move |_| dispatch(Action::TimerShow { id: id.get_value(), layout: target })
+                >
+                    <Icon name=icon />
+                </button>
+            }
+        };
         v! {
             <div class="run" class:shown=shown title=label>
                 <span class="name">{label}</span>
                 <time>{time}</time>
                 {pause}
+                {place(TimerLayout::Corner, "esquina", "corner", "Ponerlo en la esquina")}
+                {place(TimerLayout::Full, "completa", "full", "Ponerlo a pantalla completa")}
                 {hide}
                 <button
                     data-detener=""

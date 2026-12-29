@@ -8,7 +8,8 @@ Lo que cambió en cada versión está en [CHANGELOG.md](CHANGELOG.md).
 ## Qué hace
 
 - **Biblia:** Reina-Valera 1909, KJV, WEB y BSB incluidas, con búsqueda por cita o palabra y selección por capítulo o versículo. Con el corazón se elige la favorita, que es la que aparece al abrir.
-- **Actualizaciones:** comprueba versiones nuevas publicadas en GitHub y permite instalarlas desde la app.
+- **Actualizaciones:** al abrir se fija si hay una versión nueva en GitHub, cuenta qué trae y la instala desde la app.
+- **Botones de salida:** además de los de siempre, propios, que muestran un texto, una foto o un video; cada uno con la tecla que elijas.
 - **Canciones:** letras con diapositivas por verso y coro.
 - **Medios:** fotos y videos, con sonido en la salida. Se les puede cambiar el nombre.
 - **Atajos:** versículos, canciones y medios guardados con la estrella, el botón **A atajos** o la tecla G, a mano en la barra de título con vista previa.
@@ -22,7 +23,7 @@ Lo que cambió en cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - **Importar y exportar:** canciones en TXT, OpenLyrics y JSON de Holyrics, biblias en XML y USFM, y todo junto en un archivo
   para pasarlo a otra PC.
 
-Atajos de teclado: F8 logo, F9 fondo, F10 negro, F11 pantalla completa, Esc quitar. Mandar algo al aire saca el logo, el
+Atajos de teclado: F8 logo, F9 fondo, F10 negro, F11 pantalla completa, Esc quitar (menos F11, se cambian en Configuración). Mandar algo al aire saca el logo, el
 fondo o el negro. Además, ← y → pasan a la diapositiva anterior o siguiente, `/` va al buscador y M deja solo la pantalla
 (M o Esc devuelve los menús).
 

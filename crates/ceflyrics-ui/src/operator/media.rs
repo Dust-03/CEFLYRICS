@@ -1,4 +1,4 @@
-use ceflyrics_core::api::{MediaAddResult, MediaItem};
+use ceflyrics_core::api::{MediaAddResult, MediaItem, media_slide};
 use ceflyrics_core::media::kind_for_extension;
 use ceflyrics_core::state::MediaKind;
 use leptos::html;
@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::{Console, ItemKind, PreviewItem, REMOVE_FAILED, Tab};
 use crate::bridge::call;
-use crate::common::{Thumb, media_slide};
+use crate::common::Thumb;
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-medios", $($t)* } }; }
 

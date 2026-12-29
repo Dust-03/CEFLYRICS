@@ -47,6 +47,7 @@ const panels = [
   'marcha',
   'tira',
   'pedido',
+  'version',
 ];
 screen('operator', out('web'), ['tema', 'pantalla', 'inicio', ...panels, 'app']);
 screen('control', out('recursos/control/assets'), ['tema', 'pantalla', 'inicio', 'remoto', 'marcha', 'vincular']);

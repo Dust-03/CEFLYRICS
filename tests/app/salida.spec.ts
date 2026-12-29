@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { electron } from './programa';
+import { electron, RUST_EXE } from './programa';
 
 const SLIDE = {
   body: 'Porque de tal manera amó Dios al mundo, que ha dado á su Hijo unigénito',
@@ -138,7 +138,10 @@ test('los botones de salida cambian de nombre, tecla y acción, y se recuerdan',
     await operator.locator('#tecla-nombre-0').fill('Logo');
     await operator.locator('#tecla-nombre-0').blur();
     // F9 era de "Fondo": al dársela al primero, el segundo queda sin tecla.
-    await operator.locator('#tecla-tecla-0').selectOption('F9');
+    if (RUST_EXE) {
+      await operator.locator('#tecla-tecla-0').click();
+      await pressKey('operator', 'F9');
+    } else await operator.locator('#tecla-tecla-0').selectOption('F9');
     await operator.locator('#tecla-accion-0').selectOption('black');
     await expect(operator.locator('#btn-modo-0')).toHaveText(/Logo\s*F9/);
     await expect(operator.locator('#btn-modo-1 kbd')).toHaveCount(0);

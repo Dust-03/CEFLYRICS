@@ -248,6 +248,15 @@ h3.s-biblia {
   min-height: 30px;
 }
 
+/* Ancho: "‹ Libros" no está, y las flechas quedan en el renglón del libro. */
+@container panel (min-width: 640px) {
+  .reader.s-biblia:has(.verse-navigation) .picker-head:where(.s-biblia) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-right: 86px;
+  }
+}
+
 .ref.s-biblia {
   margin-right: auto;
   font-family: var(--font-title);

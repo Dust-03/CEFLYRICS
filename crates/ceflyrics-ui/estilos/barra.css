@@ -114,15 +114,19 @@
   min-height: 24px;
 }
 
-/* En una ventana angosta quedan la hora, sacarlo y detenerlo: el resto está en Temporizadores. */
+/* En una ventana angosta quedan la hora, ponerlo, sacarlo y detenerlo: el resto está en Temporizadores. */
 @media (max-width: 1199px) {
   .titlebar.s-barra .run {
     gap: 2px;
     padding: 0 2px 0 8px;
   }
 
-  .titlebar.s-barra .run button {
+  .titlebar.s-barra .run button:not(.place) {
     padding: 0 8px;
+  }
+
+  .titlebar.s-barra .run .place {
+    width: 32px;
   }
 
   .titlebar.s-barra .run .name,

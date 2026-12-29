@@ -71,10 +71,10 @@ pub fn DataRequest() -> impl IntoView {
                 .into_any(),
                 (None, DataAction::Import) => v! {
                     "Envía una copia que " <strong>"reemplaza"</strong>
-                    " las canciones, medios, estilos, cuentas regresivas, atajos y biblias importadas de esta PC. Lo que hay ahora se pierde."
+                    " las canciones, medios, estilos, cuentas regresivas, atajos, botones de salida y biblias importadas de esta PC. Lo que hay ahora se pierde."
                 }
                 .into_any(),
-                _ => "Se lleva una copia de las canciones, medios, estilos, cuentas regresivas, atajos y biblias importadas de esta PC. El PIN y los celulares vinculados no salen."
+                _ => "Se lleva una copia de las canciones, medios, estilos, cuentas regresivas, atajos, botones de salida y biblias importadas de esta PC. El PIN y los celulares vinculados no salen."
                     .into_any(),
             };
             let more = move || {

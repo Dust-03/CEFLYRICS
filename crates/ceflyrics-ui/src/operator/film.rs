@@ -1,7 +1,7 @@
 //! La tira de diapositivas: lo que rodea a lo elegido (la canción, el capítulo o los medios), para
 //! verlo venir y pasar de una a otra. Los botones ‹ › y las flechas la recorren.
 
-use ceflyrics_core::api::{BibleVerse, Song};
+use ceflyrics_core::api::{BibleVerse, Song, media_slide};
 use ceflyrics_core::song_text::label_name;
 use ceflyrics_core::state::Slide;
 use ceflyrics_core::theme::{Background, font_css};
@@ -13,7 +13,6 @@ use serde_json::json;
 
 use super::{Console, ItemKind, PreviewItem};
 use crate::bridge::call;
-use crate::common::media_slide;
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-tira", $($t)* } }; }
 

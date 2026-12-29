@@ -1,0 +1,101 @@
+.backdrop.s-version {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.update.s-version {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(560px, 100%);
+  max-height: min(680px, 100%);
+  padding: 24px 26px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+header.s-version {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.versions.s-version {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--muted);
+}
+
+.versions.s-version strong:where(.s-version) {
+  font-family: var(--font-title);
+  font-size: 26px;
+  color: var(--text);
+}
+
+p.s-version {
+  margin: 0;
+  line-height: 1.5;
+}
+
+h3.s-version {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.notes.s-version {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 10px;
+  min-height: 0;
+  margin: -6px 0 0;
+  padding: 0 8px 0 18px;
+  overflow-y: auto;
+  line-height: 1.45;
+  color: var(--muted);
+  scrollbar-width: thin;
+}
+
+.notes.s-version li:where(.s-version)::marker {
+  color: var(--text);
+}
+
+.bar.s-version {
+  flex: none;
+  height: 6px;
+  overflow: hidden;
+  background: var(--button);
+  border-radius: 3px;
+}
+
+.bar.s-version span:where(.s-version) {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.3s var(--ease);
+}
+
+.actions.s-version {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.actions.s-version button:where(.s-version) {
+  min-height: 42px;
+  padding: 0 18px;
+}

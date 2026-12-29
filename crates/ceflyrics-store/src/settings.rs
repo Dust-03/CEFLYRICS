@@ -15,6 +15,9 @@ pub fn read_setting<T: DeserializeOwned>(conn: &Connection, key: &str) -> Result
     }
 }
 
+/// Los botones de salida de la consola.
+pub const KEY_BUTTONS_KEY: &str = "key-buttons";
+
 pub fn read_setting_value(conn: &Connection, key: &str) -> Result<Option<Value>> {
     read_setting(conn, key)
 }

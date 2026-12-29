@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::song_text::SongSlide;
-use crate::state::MediaKind;
+use crate::state::{MediaKind, Slide, SlideMedia};
 use crate::timers::TimerKind;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,14 +14,23 @@ pub struct AppInfo {
     pub version: String,
 }
 
-// Resultado de buscar actualizaciones a mano: `Dev` cuando corre sin instalar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// La versión nueva que se le ofrece a quien opera, y por dónde va.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Update {
+    pub version: String,
+    /// Lo que trae, un renglón por novedad.
+    pub notes: Vec<String>,
+    pub stage: UpdateStage,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum UpdateCheck {
-    Available,
-    Latest,
-    Error,
-    Dev,
+pub enum UpdateStage {
+    Offered,
+    /// El porcentaje bajado.
+    Downloading(f64),
+    Ready,
+    Failed,
 }
 
 // La resolución es la real de la salida, en píxeles; en cero si está cerrada.
@@ -111,6 +120,11 @@ pub struct MediaItem {
     // Se está pasando a un formato que reproduzca cualquier tele.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub converting: bool,
+}
+
+pub fn media_slide(item: &MediaItem, loop_: bool) -> Slide {
+    let media = SlideMedia { kind: item.kind, url: item.url.clone(), loop_, thumb: item.thumb.clone() };
+    Slide { body: String::new(), title: item.name.clone(), theme: None, media: Some(media) }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,7 +3,7 @@
 //   node scripts/armar-rust.mjs --release && cargo build --release -p ceflyrics-app
 //   node scripts/instalador-rust.mjs
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { build, Platform } from 'electron-builder';
 
@@ -60,3 +60,7 @@ await build({
     directories: { output: 'out-rust/instalador' },
   },
 });
+
+// El programa instalado muestra estas novedades al ofrecer la versión. Un texto JSON también es YAML válido.
+const notes = execFileSync(process.execPath, ['scripts/release-notes.mjs', version], { encoding: 'utf8' });
+appendFileSync('out-rust/instalador/latest.yml', `releaseNotes: ${JSON.stringify(notes.trim())}\n`);

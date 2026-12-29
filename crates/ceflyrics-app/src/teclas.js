@@ -19,10 +19,26 @@
         if (!event.repeat) dispatchEvent(new Event('cef-mostrar-todo'));
         return;
       }
+      // Con el aviso de versión nueva a la vista, Esc lo cierra.
+      const close = event.key === 'Escape' && document.querySelector('#actualizacion [data-cerrar]');
+      if (close) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.repeat) close.click();
+        return;
+      }
       // Con un menú desplegado, Esc solo lo cierra: tampoco toca lo que está al aire.
       if (event.key === 'Escape' && CSS.supports('selector(:open)') && document.querySelector('select:open')) return;
-      const button = buttons.find(({ key }) => key && key === event.key);
-      if (event.key !== 'F11' && !button) {
+      // Configuración está esperando la tecla nueva de un botón: ninguna hace lo suyo.
+      if (document.documentElement.hasAttribute('data-eligiendo-tecla')) return;
+      const isLetter = event.key.length === 1;
+      const pressed = isLetter ? event.key.toUpperCase() : event.key;
+      // Una letra o un número en un campo es para escribir, y con Ctrl, Alt o Windows es otro atajo.
+      const isFree =
+        !(event.ctrlKey || event.altKey || event.metaKey) &&
+        !(isLetter && event.target.closest?.('input, textarea, select'));
+      const index = isFree ? buttons.findIndex(({ key }) => key && key === pressed) : -1;
+      if (event.key !== 'F11' && index < 0) {
         // F10 solo abre el menú de Windows de la ventana y deja la consola sin teclado.
         if (event.key === 'F10') event.preventDefault();
         return;
@@ -30,9 +46,8 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.repeat) return;
-      if (!button) windowAction('fullscreen');
-      else if (button.action === 'clear') invoke('dispatch', { action: { type: 'clear' } });
-      else invoke('dispatch', { action: { type: 'toggle-mode', mode: button.action } });
+      if (index < 0) windowAction('fullscreen');
+      else invoke('dispatch', { action: { type: 'press-button', index } });
     },
     true,
   );

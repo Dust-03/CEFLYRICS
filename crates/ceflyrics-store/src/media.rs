@@ -81,6 +81,12 @@ impl<'a> MediaService<'a> {
         rows.iter().map(|row| self.to_item(row)).collect()
     }
 
+    pub fn find(&self, sha256: &str) -> Result<Option<MediaItem>> {
+        let sql = "SELECT id, sha256, kind, ext, original_name, size FROM media WHERE sha256 = ?1";
+        let row = self.db.query_row(sql, params![sha256], Self::row_from_row).optional()?;
+        row.map(|row| self.to_item(&row)).transpose()
+    }
+
     fn to_item(&self, row: &MediaRow) -> Result<MediaItem> {
         let url = format!("{MEDIA_SCHEME}://media/{}.{}", row.sha256, row.ext);
         let has_thumb = self.ensure_thumbnail(row)?;

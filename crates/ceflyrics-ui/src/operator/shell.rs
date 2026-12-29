@@ -1,8 +1,8 @@
 //! El armazón: la pantalla al aire en el centro y, alrededor, el panel, la vista previa, las
 //! diapositivas y el menú. Cada parte se agranda, se achica y se oculta.
 
-use ceflyrics_core::api::{AppInfo, OutputInfo, UpdateCheck};
-use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, key_action_to_action, key_name};
+use ceflyrics_core::api::{AppInfo, OutputInfo};
+use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, key_name, press};
 use ceflyrics_core::state::{OnAirState, OutputMode, Slide};
 use leptos::ev;
 use leptos::prelude::*;
@@ -26,6 +26,7 @@ use crate::operator::timers::TimersPanel;
 use crate::operator::title_bar::TitleBar;
 use crate::operator::transfer::TransferPanel;
 use crate::operator::transmission::TransmissionPanel;
+use crate::operator::update::UpdateNotice;
 use crate::splash::Splash;
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-app", $($t)* } }; }
@@ -45,21 +46,12 @@ const MENU: [(Tab, &str, &str, &str); 8] = [
 
 const SETTINGS: [(&str, &str, &str, &str); 3] = [
     ("estilos", "Estilos y fuentes", "Cómo se ven las letras y la Biblia", "palette"),
-    ("teclas", "Botones de salida", "Nombre, tecla y qué hace cada uno", "keys"),
+    ("teclas", "Botones de salida", "Tus textos, fotos y teclas rápidas", "keys"),
     ("datos", "Importar y exportar", "Canciones, Biblias y copias de todo", "transfer"),
 ];
 
 fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
-}
-
-pub fn mode_of(action: KeyAction) -> Option<OutputMode> {
-    match action {
-        KeyAction::Wallpaper => Some(OutputMode::Wallpaper),
-        KeyAction::Background => Some(OutputMode::Background),
-        KeyAction::Black => Some(OutputMode::Black),
-        KeyAction::Clear => None,
-    }
 }
 
 fn window_size() -> (f64, f64) {
@@ -93,9 +85,6 @@ pub fn App() -> impl IntoView {
         if state.rev < console.on_air.with_untracked(|current| current.rev) {
             return;
         }
-        if state.slide.is_none() {
-            console.on_air_key.set(None);
-        }
         console.on_air.set(state);
     };
     bridge::on("state", show_state);
@@ -125,6 +114,8 @@ pub fn App() -> impl IntoView {
     console.load_library();
     console.load_shortcuts();
     console.load_timers();
+    let info = RwSignal::new(None::<AppInfo>);
+    spawn_local(async move { info.set(call("app.info", json!([])).await.ok()) });
     let with_windows = RwSignal::new(false);
     let auto_output = RwSignal::new(false);
     spawn_local(bridge::load(with_windows, "startup.get", json!([])));
@@ -325,6 +316,7 @@ pub fn App() -> impl IntoView {
     v! {
         <Splash />
         <DataRequest />
+        <UpdateNotice info=info />
         <div
             class="shell"
             class:dragging=dragging
@@ -400,6 +392,7 @@ pub fn App() -> impl IntoView {
                                     auto_output,
                                     ["output.auto", "output.auto-save"],
                                 )}
+                                {move || info.get().map(|info| v! { <small class="version">{format!("Versión {}", info.version)}</small> })}
                             </nav>
                             <div class="settings-body">
                                 <Show when=is_open(Tab::Settings)>
@@ -562,7 +555,7 @@ fn OnAir(aspect: Signal<Option<String>>) -> impl IntoView {
                     <h2 class:on=live>"Al aire"</h2>
                     <span>{name}</span>
                 </div>
-                <Screen id="vista-aire" aspect=aspect state=console.on_air />
+                <Screen id="vista-aire" aspect=aspect state=console.on_air plays=true />
             </div>
         </section>
     }
@@ -604,15 +597,16 @@ fn Side(
         buttons
             .into_iter()
             .enumerate()
-            .map(|(index, KeyButton { label, key, action })| {
+            .map(|(index, button)| {
+                let KeyButton { label, key, .. } = button.clone();
                 let id = if Some(index) == clear { "btn-limpiar".to_string() } else { format!("btn-modo-{index}") };
                 v! {
                     <button
                         id=id
-                        class:primary=move || mode_of(action) == Some(console.on_air.with(|state| state.mode))
-                        on:click=move |_| bridge::dispatch(&key_action_to_action(action))
+                        class:primary=move || console.on_air.with(|state| button.is_on_air(state))
+                        on:click=move |_| bridge::dispatch(&press(index))
                     >
-                        {label}
+                        <span>{label}</span>
                         {(!key.is_empty()).then(|| v! { <kbd>{key_name(&key)}</kbd> })}
                     </button>
                 }
@@ -671,66 +665,6 @@ fn Side(
                     {move || if is_open() { "Cerrar salida" } else { "Abrir salida" }}
                 </button>
             </div>
-            <Version />
         </aside>
-    }
-}
-
-#[component]
-fn Version() -> impl IntoView {
-    let info = RwSignal::new(None::<AppInfo>);
-    let status = RwSignal::new("");
-    let downloading = RwSignal::new(None::<f64>);
-    bridge::on("update-progress", move |percent: Option<f64>| downloading.set(percent));
-    spawn_local(async move { info.set(call("app.info", json!([])).await.ok()) });
-
-    let check = move |_| {
-        status.set("Buscando…");
-        spawn_local(async move {
-            let result = call("app.check-updates", json!([])).await.unwrap_or(UpdateCheck::Error);
-            status.set(match result {
-                UpdateCheck::Available => "Hay una versión nueva",
-                UpdateCheck::Latest => "Ya tenés la última versión",
-                UpdateCheck::Error => "No se pudo consultar GitHub; revisá internet",
-                UpdateCheck::Dev => "Solo se actualiza la app instalada",
-            });
-        });
-    };
-    let is_downloading = Memo::new(move |_| downloading.with(Option::is_some));
-    let percent = move || downloading.get().unwrap_or(0.0);
-
-    move || {
-        info.get().map(|info| {
-            v! {
-                <small class="version">
-                    {format!("Versión {} ", info.version)}
-                    {move || {
-                        if is_downloading.get() {
-                            v! {
-                                <span id="descarga-actualizacion">
-                                    {move || format!("Descargando actualización… {} %", percent().floor())}
-                                </span>
-                                <span class="update-bar" role="progressbar" aria-valuenow=move || percent().floor().to_string()>
-                                    <span style:width=move || format!("{}%", percent())></span>
-                                </span>
-                            }
-                                .into_any()
-                        } else {
-                            v! {
-                                "· "
-                                <button id="btn-actualizar" disabled=move || status.get() == "Buscando…" on:click=check>
-                                    "Buscar actualizaciones"
-                                </button>
-                                {move || {
-                                    let status = status.get();
-                                    (!status.is_empty()).then(|| v! { <span id="estado-actualizacion">{status}</span> })
-                                }}
-                            }
-                                .into_any()
-                        }
-                    }}
-                </small>
-            }
-        })
     }
 }

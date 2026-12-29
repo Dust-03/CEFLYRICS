@@ -14,9 +14,14 @@ test('la app abre la consola del operador con el puente seguro', async () => {
 
   await expect(window.locator('h1')).toHaveText('Ceflyrics');
   await expect(window.locator('small.version')).toContainText('Versión');
-  // Sin instalar no hay de dónde actualizar, y se avisa en lugar de fallar callado.
-  await window.locator('#btn-actualizar').dispatchEvent('click');
-  await expect(window.locator('#estado-actualizacion')).toHaveText('Solo se actualiza la app instalada');
+  if (RUST_EXE) {
+    // La versión se lee en Configuración, y nada busca actualizaciones a mano.
+    await expect(window.locator('aside .version, #btn-actualizar')).toHaveCount(0);
+  } else {
+    // Sin instalar no hay de dónde actualizar, y se avisa en lugar de fallar callado.
+    await window.locator('#btn-actualizar').dispatchEvent('click');
+    await expect(window.locator('#estado-actualizacion')).toHaveText('Solo se actualiza la app instalada');
+  }
   await expect(window.locator('h1.logo')).toHaveCSS('mask-image', /logo-cef|svg/);
   await expect(window.locator('h1.logo')).toHaveCSS('width', RUST_EXE ? '44px' : '58px');
 
@@ -82,6 +87,7 @@ test('los avisos de la salida y de los botones no dejan errores en la consola', 
 });
 
 test('la descarga de una actualización muestra su avance junto a la versión', async () => {
+  test.skip(!!RUST_EXE, 'En Rust tiene su propio aviso: ver botones.spec.ts');
   const app = await electron.launch({ args: ['.'] });
   await app.firstWindow();
   await expect.poll(() => app.windows().some((w) => w.url().includes('operator'))).toBe(true);

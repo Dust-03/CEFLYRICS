@@ -4,7 +4,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use ceflyrics_core::state::Action;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde::Serialize;
@@ -42,7 +41,7 @@ pub fn send(method: &'static str, args: Value) {
     spawn_local(async move { drop(invoke("send", args).await) });
 }
 
-pub fn dispatch(action: &Action) {
+pub fn dispatch(action: &impl Serialize) {
     let args = to_js(&serde_json::json!({ "action": action }));
     spawn_local(async move { drop(invoke("dispatch", args).await) });
 }

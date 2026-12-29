@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use ceflyrics_core::api::{BibleBook, BibleInfo, BibleSearchResult, BibleVerse, MediaItem, SongSummary};
+use ceflyrics_core::api::{BibleBook, BibleInfo, BibleSearchResult, BibleVerse, MediaItem, SongSummary, media_slide};
 use ceflyrics_core::bible_groups::{TESTAMENTS, book_group};
 use ceflyrics_core::reference::fold;
 use ceflyrics_core::state::Slide;
@@ -14,7 +14,7 @@ use serde_json::json;
 use super::film::version_of;
 use super::{Console, ItemKind, PreviewItem, Tab};
 use crate::bridge::{self, call};
-use crate::common::{Icon, Thumb, media_slide};
+use crate::common::{Icon, Thumb};
 
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-biblia", $($t)* } }; }
 

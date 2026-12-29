@@ -1,9 +1,9 @@
 use ceflyrics_core::api::{
     BibleBook, BibleInfo, BibleSearchResult, BibleVerse, MediaItem, Shortcut, ShortcutKind, Song, SongSummary,
-    ThemeAssignment,
+    ThemeAssignment, media_slide,
 };
 use ceflyrics_core::bible_groups::{TESTAMENTS, book_group, book_short_name};
-use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, key_action_to_action};
+use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, press};
 use ceflyrics_core::lan::MAX_SONG_RESULTS;
 use ceflyrics_core::song_text::label_name;
 use ceflyrics_core::state::{Action, OnAirState, OutputMode, Slide};
@@ -22,8 +22,8 @@ use web_sys::{Element, PointerEvent, TouchEvent};
 use super::connection::{self, Connection, Event};
 use super::data::{Data, UploadNote, upload_files};
 use super::timers::{TimerForm, Timers};
-use crate::common::{Icon, Screen, media_slide, paint_room, showing};
-use crate::operator::{is_live, mode_of, shortcut_text, shortcut_verse};
+use crate::common::{Icon, Screen, paint_room, showing};
+use crate::operator::{is_live, shortcut_text, shortcut_verse};
 use crate::reorder::move_to;
 use crate::running::RunningTimers;
 
@@ -97,7 +97,7 @@ pub struct Phone {
     key_buttons: RwSignal<Vec<KeyButton>>,
     tab: RwSignal<Tab>,
     selected: RwSignal<Option<Item>>,
-    air_key: RwSignal<Option<String>>,
+    sent: RwSignal<Option<Item>>,
     last_tap: StoredValue<(String, f64)>,
 
     bibles: RwSignal<Vec<BibleInfo>>,
@@ -162,7 +162,7 @@ impl Phone {
             key_buttons: RwSignal::new(default_key_buttons()),
             tab: RwSignal::new(Tab::Bible),
             selected: RwSignal::new(None),
-            air_key: RwSignal::new(None),
+            sent: RwSignal::new(None),
             last_tap: StoredValue::new((String::new(), 0.0)),
             bibles: RwSignal::new(Vec::new()),
             version: RwSignal::new(String::new()),
@@ -297,7 +297,7 @@ impl Phone {
     }
 
     fn send_to_air(self, item: Item) {
-        self.air_key.set(Some(item.key.clone()));
+        self.sent.set(Some(item.clone()));
         self.connection.dispatch(&Action::ShowSlide { slide: self.with_theme(&item) });
         self.choose(item);
     }
@@ -606,8 +606,14 @@ impl Phone {
     }
 
     fn is_on_air(self, key: &str) -> bool {
-        self.on_air.with(|state| state.slide.is_some() && state.mode == OutputMode::Live)
-            && self.air_key.with(|air| air.as_deref() == Some(key))
+        self.sent.with(|sent| {
+            sent.as_ref().filter(|sent| sent.key == key).is_some_and(|sent| {
+                self.on_air.with(|state| {
+                    state.mode == OutputMode::Live
+                        && state.slide.as_ref().is_some_and(|slide| slide.is_same(&sent.slide))
+                })
+            })
+        })
     }
 
     fn is_selected(self, key: &str) -> bool {
@@ -749,24 +755,18 @@ pub fn Remote(token: String, on_leave: impl Fn(Connection, bool) + Copy + Send +
 
 /// Un botón de salida, con el nombre que le pusieron en la PC.
 #[component]
-fn ModeButton(button: KeyButton) -> impl IntoView {
+fn ModeButton(index: usize, button: KeyButton) -> impl IntoView {
     let phone = expect_context::<Phone>();
-    let KeyButton { label, action, .. } = button;
-    let mode = mode_of(action);
-    let active = move || mode.is_some_and(|mode| phone.on_air.with(|state| state.mode == mode));
-    let name = match action {
-        KeyAction::Wallpaper => Some("wallpaper"),
-        KeyAction::Background => Some("background"),
-        KeyAction::Black => Some("black"),
-        KeyAction::Clear => None,
-    };
+    let label = button.label.clone();
+    let id = (button.action == KeyAction::Clear).then_some("control-quitar");
+    let name = json!(button.action).as_str().map(String::from);
     v! {
         <button
             class="mode"
-            id=mode.is_none().then_some("control-quitar")
+            id=id
             data-modo=name
-            class:primary=active
-            on:click=move |_| phone.connection.dispatch(&key_action_to_action(action))
+            class:primary=move || phone.on_air.with(|state| button.is_on_air(state))
+            on:click=move |_| phone.connection.dispatch(&press(index))
         >
             {label}
         </button>
@@ -802,8 +802,11 @@ fn ActionBar() -> impl IntoView {
     });
     let id = move |song: &'static str, verse: &'static str| if steps.get() == Steps::Bible { verse } else { song };
     let black = move || {
-        let button = phone.key_buttons.with(|buttons| first_black(buttons).cloned());
-        button.map(|button| v! { <ModeButton button=button /> })
+        let button = phone.key_buttons.with(|buttons| {
+            let index = first_black(buttons)?;
+            Some((index, buttons[index].clone()))
+        });
+        button.map(|(index, button)| v! { <ModeButton index=index button=button /> })
     };
     v! {
         <div class="actions">
@@ -842,8 +845,8 @@ fn ActionBar() -> impl IntoView {
     }
 }
 
-fn first_black(buttons: &[KeyButton]) -> Option<&KeyButton> {
-    buttons.iter().find(|button| button.action == KeyAction::Black)
+fn first_black(buttons: &[KeyButton]) -> Option<usize> {
+    buttons.iter().position(|button| button.action == KeyAction::Black)
 }
 
 #[component]
@@ -864,9 +867,9 @@ fn More(light: RwSignal<bool>, on_leave: impl Fn() + Copy + Send + 'static) -> i
     let modes = move || {
         let buttons = phone.key_buttons.get();
         // El de Negro ya está abajo, siempre a la vista.
-        let shown = first_black(&buttons).cloned();
-        let rest = buttons.into_iter().filter(|button| Some(button) != shown.as_ref());
-        rest.map(|button| v! { <ModeButton button=button /> }).collect_view()
+        let shown = first_black(&buttons);
+        let rest = buttons.into_iter().enumerate().filter(|(index, _)| Some(*index) != shown);
+        rest.map(|(index, button)| v! { <ModeButton index=index button=button /> }).collect_view()
     };
     let tile = move |tab: Tab, id: &'static str, icon: &'static str, label: &'static str| {
         v! {

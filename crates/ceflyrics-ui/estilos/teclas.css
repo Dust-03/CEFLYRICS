@@ -2,7 +2,7 @@
   display: grid;
   gap: 18px;
   align-content: start;
-  max-width: 820px;
+  max-width: 920px;
   container-type: inline-size;
 }
 
@@ -29,8 +29,8 @@ header.s-teclas p:where(.s-teclas) {
 
 .row.s-teclas {
   display: grid;
-  grid-template-columns: 124px minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.4fr);
-  gap: 14px;
+  grid-template-columns: 124px minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1.3fr) auto;
+  gap: 12px 14px;
   align-items: end;
   padding: 12px 14px;
   background: var(--surface-2);
@@ -56,7 +56,13 @@ header.s-teclas p:where(.s-teclas) {
   white-space: nowrap;
 }
 
-label.s-teclas {
+.preview.s-teclas span:where(.s-teclas) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+label.s-teclas,
+.field.s-teclas {
   display: grid;
   gap: 5px;
   font-size: 13px;
@@ -64,9 +70,103 @@ label.s-teclas {
 }
 
 label.s-teclas input:where(.s-teclas),
-label.s-teclas select:where(.s-teclas) {
+label.s-teclas select:where(.s-teclas),
+label.s-teclas textarea:where(.s-teclas) {
   width: 100%;
   min-width: 0;
+}
+
+label.s-teclas textarea:where(.s-teclas) {
+  min-height: 62px;
+  resize: vertical;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.key.s-teclas {
+  display: flex;
+  gap: 4px;
+}
+
+.key.s-teclas button:where(.s-teclas) {
+  min-height: 35px;
+  color: var(--text);
+}
+
+.choose.s-teclas {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 8px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Está escuchando el teclado. */
+.choose.waiting.s-teclas {
+  font-weight: 500;
+  background: var(--field);
+  border: 1px dashed var(--text);
+}
+
+.clear.s-teclas {
+  flex: none;
+  width: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  background: transparent;
+}
+
+.remove.s-teclas {
+  min-height: 35px;
+  padding-inline: 12px;
+}
+
+/* Debajo de los campos, a lo ancho: el texto o el medio de este botón. */
+.content.s-teclas,
+.rejected.s-teclas {
+  grid-column: 1 / -1;
+}
+
+.media.s-teclas {
+  display: flex;
+  gap: 14px;
+  align-items: end;
+}
+
+.media.s-teclas label:where(.s-teclas) {
+  flex: 1;
+  min-width: 0;
+}
+
+.media.s-teclas > :is(img, video):where(.s-teclas) {
+  flex: none;
+  width: 124px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #000;
+  border-radius: var(--radius-sm);
+}
+
+.rejected.s-teclas {
+  margin: 0;
+  color: var(--live-text);
+}
+
+/* Un hueco para llenar, como "Nuevo" en los estilos. */
+.add.s-teclas {
+  min-height: 52px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.add.s-teclas:hover:enabled {
+  color: var(--text);
 }
 
 footer.s-teclas {
@@ -78,13 +178,28 @@ footer.s-teclas {
   color: var(--muted);
 }
 
-@container (max-width: 560px) {
+@container (max-width: 700px) {
   .row.s-teclas {
     grid-template-columns: 1fr 1fr;
   }
 
   .preview.s-teclas {
-    grid-column: 1 / -1;
     justify-self: start;
+    min-width: 124px;
+    max-width: 100%;
+  }
+
+  .remove.s-teclas {
+    order: -1;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .preview.s-teclas {
+    order: -2;
+  }
+
+  label.s-teclas:has(select:where([id^='tecla-accion'])) {
+    grid-column: 1 / -1;
   }
 }

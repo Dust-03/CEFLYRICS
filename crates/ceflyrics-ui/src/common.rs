@@ -1,7 +1,7 @@
 //! Lo que comparten la consola y el control: las vistas previas y los íconos.
 
 use ceflyrics_core::api::MediaItem;
-use ceflyrics_core::state::{MediaKind, OnAirState, OutputMode, Slide, SlideMedia};
+use ceflyrics_core::state::{MediaKind, OnAirState, OutputMode, Slide};
 use ceflyrics_core::theme::{Background, Theme, default_theme};
 use leptos::html;
 use leptos::prelude::*;
@@ -10,26 +10,28 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = CefMotor)]
-    fn preview(stage: &web_sys::HtmlElement, now: &js_sys::Function) -> js_sys::Function;
+    fn preview(stage: &web_sys::HtmlElement, now: &js_sys::Function, playback: bool) -> js_sys::Function;
 
     #[wasm_bindgen(js_namespace = CefMotor)]
     pub fn animate(node: &web_sys::Element, frames: &str, options: &str);
 }
 
 /// Una vista de lo proyectado, con el mismo motor que las salidas. `now`: la hora de la PC.
+/// `plays`: los videos corren, sin sonido, en lugar de mostrar su miniatura.
 #[component]
 pub fn Screen(
     #[prop(into)] id: String,
     #[prop(into)] state: Signal<OnAirState>,
     #[prop(optional, into)] aspect: Signal<Option<String>>,
     #[prop(default = js_sys::Date::now)] now: fn() -> f64,
+    #[prop(optional)] plays: bool,
 ) -> impl IntoView {
     let stage = NodeRef::<html::Div>::new();
     Effect::new(move |render: Option<Option<js_sys::Function>>| {
         let state = state.with(|state| serde_json::to_string(state).unwrap_or_default());
         let render = render.flatten().or_else(|| {
             let clock = Closure::<dyn Fn() -> f64>::new(now).into_js_value();
-            Some(preview(&*stage.get()?, clock.unchecked_ref()))
+            Some(preview(&*stage.get()?, clock.unchecked_ref(), plays))
         });
         if let Some(render) = &render {
             let _ = render.call1(&JsValue::NULL, &state.into());
@@ -46,11 +48,6 @@ pub fn Screen(
 /// Un estado que solo muestra esa diapositiva.
 pub fn showing(slide: Option<Slide>) -> OnAirState {
     OnAirState { slide, ..OnAirState::initial() }
-}
-
-pub fn media_slide(item: &MediaItem, loop_: bool) -> Slide {
-    let media = SlideMedia { kind: item.kind, url: item.url.clone(), loop_, thumb: item.thumb.clone() };
-    Slide { body: String::new(), title: item.name.clone(), theme: None, media: Some(media) }
 }
 
 /// La miniatura de un medio; si no se pudo hacer, la foto entera o el primer segundo del video.
@@ -84,6 +81,12 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         }
         "heart" => {
             r#"<path d="M12 19.5S4 15 4 9.4A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 8 2.2c0 5.6-8 10.1-8 10.1Z" stroke-linejoin="round"/>"#
+        }
+        "corner" => {
+            r#"<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="12.5" y="7.5" width="5.5" height="4" rx=".8" fill="currentColor" stroke="none"/>"#
+        }
+        "full" => {
+            r#"<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="6.5" y="8" width="11" height="8" rx=".8" fill="currentColor" stroke="none"/>"#
         }
         "timer" => {
             r#"<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9v4.5l3 2M9.5 3h5" stroke-linecap="round" stroke-linejoin="round"/>"#

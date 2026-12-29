@@ -6,17 +6,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ceflyrics_core::api::{DataCounts, MediaAddResult};
-use ceflyrics_core::keys::{KeyButton, parse_key_buttons};
+use ceflyrics_core::api::{DataCounts, MediaAddResult, media_slide};
+use ceflyrics_core::keys::{KeyAction, KeyButton, parse_key_buttons, pressed_index};
 use ceflyrics_core::lan::{LanDataRequest, LanInfo};
 use ceflyrics_core::media::{mime_for_extension, parse_range};
-use ceflyrics_core::state::{Action, OnAirState, parse_action, reduce};
+use ceflyrics_core::state::{Action, OnAirState, Slide, parse_action, reduce};
 use ceflyrics_lan::{LanHost, LanOptions, LanServer};
 use ceflyrics_store::backup::BackupService;
 use ceflyrics_store::conversion::VideoQueue;
 use ceflyrics_store::database::open_database;
 use ceflyrics_store::media::MediaService;
-use ceflyrics_store::settings::{read_setting_value, write_setting};
+use ceflyrics_store::settings::{KEY_BUTTONS_KEY, read_setting_value, write_setting};
+use ceflyrics_store::themes::ThemeService;
 use ceflyrics_store::video::Ffmpeg;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -26,8 +27,6 @@ use tauri::{AppHandle, Emitter};
 
 use crate::updates::Updates;
 use crate::windows::OutputState;
-
-pub const KEY_BUTTONS_KEY: &str = "key-buttons";
 
 // WebView2 muestra los protocolos propios como http. Lo guardado sigue siendo cef-media://media/…, y se
 // traduce solo al pasar por acá.
@@ -70,6 +69,10 @@ pub struct App {
     lan: OnceLock<LanServer>,
 }
 
+fn saved_keys(db: &Connection) -> ceflyrics_store::Result<Vec<KeyButton>> {
+    Ok(parse_key_buttons(&read_setting_value(db, KEY_BUTTONS_KEY)?.unwrap_or(Value::Null)))
+}
+
 impl App {
     pub fn open(
         handle: &AppHandle,
@@ -85,7 +88,7 @@ impl App {
             fs::rename(partial, &db_file)?;
         }
         let db = open_database(&db_file)?;
-        let keys = parse_key_buttons(&read_setting_value(&db, KEY_BUTTONS_KEY)?.unwrap_or(Value::Null));
+        let keys = saved_keys(&db)?;
         Ok(Arc::new(Self {
             handle: handle.clone(),
             media_folder: user_data.join("media"),
@@ -217,9 +220,36 @@ impl App {
 
     // Lo que llega de una pantalla o de un celular se valida antes de creerlo.
     pub fn dispatch_value(&self, input: &Value) {
-        if let Some(action) = parse_action(input) {
+        let action = match pressed_index(input) {
+            Some(index) => self.pressed(index),
+            None => parse_action(input),
+        };
+        if let Some(action) = action {
             self.dispatch(action);
         }
+    }
+
+    // Todos los botones de salida pasan por acá: la tecla, el de la consola y el del celular.
+    fn pressed(&self, index: usize) -> Option<Action> {
+        let button = self.keys.lock().unwrap().get(index)?.clone();
+        if let Some(mode) = button.action.mode() {
+            return Some(Action::ToggleMode { mode });
+        }
+        if button.action == KeyAction::Clear || button.is_on_air(&self.on_air()) {
+            return Some(Action::Clear);
+        }
+        let db = self.db();
+        if button.action == KeyAction::Media {
+            let item = MediaService::new(&db, &self.media_folder).find(&button.media).ok()??;
+            return Some(Action::ShowSlide { slide: media_slide(&item, true) });
+        }
+        if button.text.is_empty() {
+            return None;
+        }
+        let themes = ThemeService::new(&db);
+        let id = themes.assignment().ok()?.song;
+        let theme = themes.list().ok()?.into_iter().find(|entry| entry.id == id).map(|entry| entry.theme);
+        Some(Action::ShowSlide { slide: Slide { body: button.text, title: String::new(), theme, media: None } })
     }
 
     pub fn add_files(&self, files: &[PathBuf]) -> Result<MediaAddResult, String> {
@@ -241,6 +271,10 @@ impl App {
             .import(source)
             .map_err(|error| error.to_string())?;
         self.convert_videos(None);
+        let keys = saved_keys(&self.db()).map_err(|error| error.to_string())?;
+        *self.keys.lock().unwrap() = keys.clone();
+        self.emit("keys", &keys);
+        self.lan().notify_list("keys");
         for list in ["media", "themes", "timers", "shortcuts", "songs"] {
             self.changed(list);
         }

@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ceflyrics_core::lan::ASK_MS;
-use ceflyrics_core::state::{Action, OnAirState};
+use ceflyrics_core::state::OnAirState;
 use futures_channel::oneshot;
 use gloo_timers::callback::{Interval, Timeout};
 use leptos::prelude::*;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
@@ -258,7 +259,7 @@ impl Connection {
         serde_json::from_value(answer.await.ok()?).ok()
     }
 
-    pub fn dispatch(self, action: &Action) {
+    pub fn dispatch(self, action: &impl Serialize) {
         if let Some(inner) = self.inner() {
             inner.send(&json!({ "t": "dispatch", "a": action }));
         }

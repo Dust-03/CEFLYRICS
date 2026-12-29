@@ -36,6 +36,14 @@ pub struct Slide {
     pub media: Option<SlideMedia>,
 }
 
+impl Slide {
+    /// El mismo contenido, aunque le hayan cambiado el estilo.
+    pub fn is_same(&self, other: &Slide) -> bool {
+        let url = |slide: &Slide| slide.media.as_ref().map(|media| media.url.clone());
+        self.body == other.body && self.title == other.title && url(self) == url(other)
+    }
+}
+
 // F8 wallpaper, F9 solo fondo, F10 negro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

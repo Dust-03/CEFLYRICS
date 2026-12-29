@@ -47,3 +47,10 @@
   background: var(--button);
   border-radius: 15px;
 }
+
+.run.s-marcha .place:where(.s-marcha) {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+}

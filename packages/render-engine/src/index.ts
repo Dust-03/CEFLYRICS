@@ -81,8 +81,8 @@ function isShowing(host: HTMLElement, file: SlideMedia | null, sent = 0) {
 }
 
 function createFile(file: SlideMedia, fit: 'contain' | 'cover', audio: boolean, playback: boolean, sent = 0) {
-  // En una vista de la consola alcanza con la miniatura: decodificar el archivo acá le quitaría
-  // recursos al proyector.
+  // En las vistas que no reproducen alcanza con la miniatura: decodificar el archivo le quitaría recursos
+  // al proyector.
   const still = !playback && file.thumb;
   if (file.kind === 'image' || still) {
     const url = still || file.url;

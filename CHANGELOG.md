@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.4.0
+
+- Botones de salida propios: además de los cuatro de siempre se agregan otros, hasta 16, que muestran un texto, una foto o un video. Apretar otra vez el mismo saca lo que puso. Aparecen también en el celular.
+- La tecla de cada botón se elige apretándola. Sirven de F1 a F12 (menos F11), las letras, los números y varias más; las letras y los números no hacen nada mientras escribís.
+- El temporizador en marcha se pone en la esquina o a pantalla completa desde arriba, en la PC y en el celular, sin ir a Temporizadores.
+- El video que está al aire se ve en movimiento en la consola, sin sonido.
+- El aviso de versión nueva tiene el diseño del programa y cuenta qué trae. Se busca una sola vez, al abrir, y la línea de la versión pasó a Configuración.
+- Exportar todo incluye los botones de salida, e importar los reemplaza.
+- Corregido: en el panel de la Biblia, "Otro capítulo" ya no queda encima de las flechas.
+
 ## 2.3.0
 
 - Los menús desplegables tienen el diseño del programa, en la PC y en el celular. En la PC muestran cuántos atajos hay de cada tipo y el nombre entero de cada Biblia.

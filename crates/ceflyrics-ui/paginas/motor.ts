@@ -4,10 +4,10 @@ import '../../../src/renderer/fonts';
 import { createRenderer } from '@render-engine/index';
 
 (window as any).CefMotor = {
-  // Las vistas previas no reproducen los videos: muestran su primer cuadro.
-  preview: (stage: HTMLElement, now: () => number) => {
+  // Solo la vista de lo que está al aire reproduce los videos, sin sonido. Las demás muestran su miniatura.
+  preview: (stage: HTMLElement, now: () => number, playback: boolean) => {
     stage.replaceChildren();
-    const render = createRenderer(stage, { playback: false, now });
+    const render = createRenderer(stage, { playback, now });
     return (state: string) => render(JSON.parse(state));
   },
   output: (stage: HTMLElement) => createRenderer(stage, { audio: true }),

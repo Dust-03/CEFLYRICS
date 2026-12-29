@@ -35,7 +35,8 @@ const TABLES: &[(&str, &[&str])] = &[
     ("timers", &["id", "name", "kind", "seconds", "clock", "message"]),
     ("shortcuts", &["id", "ref", "position"]),
 ];
-const SETTINGS: [&str; 3] = ["themes.assignment", "themes.hidden", crate::bible::FAVORITE_KEY];
+const SETTINGS: [&str; 4] =
+    ["themes.assignment", "themes.hidden", crate::bible::FAVORITE_KEY, crate::settings::KEY_BUTTONS_KEY];
 
 fn file_name_re() -> &'static Regex {
     static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([0-9a-f]{64})(\.thumb)?\.([a-z0-9]+)$").unwrap());
@@ -352,7 +353,8 @@ impl<'a> BackupService<'a> {
         let tables = self.export_tables()?;
         let mut settings = Vec::new();
         {
-            let mut statement = self.db.prepare("SELECT key, value_json FROM settings WHERE key IN (?1, ?2, ?3)")?;
+            let mut statement =
+                self.db.prepare("SELECT key, value_json FROM settings WHERE key IN (?1, ?2, ?3, ?4)")?;
             let rows = statement.query_map(SETTINGS, |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
             for row in rows {
                 let (key, value_json) = row?;
@@ -712,6 +714,27 @@ mod tests {
         target_backup.import(&file).unwrap();
         assert_eq!(count(), before);
         assert!(before >= 2);
+    }
+
+    // Un botón apunta a su foto por el hash: en la otra PC sigue siendo la misma, con cualquier id.
+    #[test]
+    fn los_botones_de_salida_viajan_con_su_foto() {
+        let dir = tempdir().unwrap();
+        let origin = new_pc(dir.path(), "origen");
+        let list = |pc: &Pc| MediaService::new(&pc.db, &pc.folder).list().unwrap();
+        let hash = ceflyrics_core::keys::media_hash(&list(&origin)[0].url).to_string();
+        let buttons = json!([{ "label": "Logo", "key": "F2", "action": "media", "media": hash }]);
+        crate::settings::write_setting(&origin.db, crate::settings::KEY_BUTTONS_KEY, &buttons).unwrap();
+        let file = dir.path().join("copia.ceflyrics");
+        BackupService::new(&origin.db, &origin.folder).export(&file).unwrap();
+
+        let target = new_pc(dir.path(), "destino");
+        BackupService::new(&target.db, &target.folder).import(&file).unwrap();
+        let saved = crate::settings::read_setting_value(&target.db, crate::settings::KEY_BUTTONS_KEY).unwrap();
+        assert_eq!(saved, Some(buttons));
+        let item = MediaService::new(&target.db, &target.folder).find(&hash).unwrap().unwrap();
+        assert_eq!(item.name, "foto.png");
+        assert!(MediaService::new(&target.db, &target.folder).find(&"0".repeat(64)).unwrap().is_none());
     }
 
     #[test]

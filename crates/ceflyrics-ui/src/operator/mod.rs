@@ -15,10 +15,11 @@ mod timers;
 mod title_bar;
 mod transfer;
 mod transmission;
+mod update;
 
 use std::collections::HashSet;
 
-use ceflyrics_core::api::{MediaItem, Shortcut, ShortcutKind, SongSearch, ThemeAssignment};
+use ceflyrics_core::api::{MediaItem, Shortcut, ShortcutKind, SongSearch, ThemeAssignment, media_slide};
 use ceflyrics_core::state::{Action, MediaKind, OnAirState, Slide};
 use ceflyrics_core::theme::{ThemeEntry, factory_themes};
 use ceflyrics_core::timers::TimerConfig;
@@ -28,10 +29,9 @@ use leptos::task::spawn_local;
 use serde_json::json;
 
 use crate::bridge;
-use crate::common::media_slide;
 use film::Frame;
 use layout::Layout;
-pub use shell::{App, is_live, mode_of};
+pub use shell::{App, is_live};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ItemKind {
@@ -74,7 +74,9 @@ pub enum SearchState {
 #[derive(Clone, Copy)]
 pub struct Console {
     pub on_air: RwSignal<OnAirState>,
-    pub on_air_key: RwSignal<Option<String>>,
+    /// Lo último que se mandó desde acá. Deja de estar al aire si otra tecla o el celular mandan otra cosa.
+    sent: RwSignal<Option<PreviewItem>>,
+    on_air_key: Memo<Option<String>>,
     pub preview: RwSignal<Option<PreviewItem>>,
     pub tab: RwSignal<Tab>,
     /// Cuántas veces se volvió a tocar cada menú estando en él: lo devuelve a su inicio.
@@ -106,9 +108,16 @@ impl Console {
         let themes = factory_themes().to_vec();
         let first = themes[0].id.clone();
         let shortcuts = RwSignal::new(Vec::<Shortcut>::new());
+        let on_air = RwSignal::new(OnAirState::initial());
+        let sent = RwSignal::new(None::<PreviewItem>);
         Self {
-            on_air: RwSignal::new(OnAirState::initial()),
-            on_air_key: RwSignal::new(None),
+            on_air,
+            sent,
+            on_air_key: Memo::new(move |_| {
+                let item = sent.get()?;
+                let is_shown = |slide: &Slide| slide.is_same(&item.slide);
+                on_air.with(|state| state.slide.as_ref().is_some_and(is_shown)).then_some(item.key).flatten()
+            }),
             preview: RwSignal::new(None),
             tab: RwSignal::new(Tab::Bible),
             homes: RwSignal::new(Vec::new()),
@@ -227,7 +236,7 @@ impl Console {
     }
 
     pub fn send_to_air(self, item: PreviewItem) {
-        self.on_air_key.set(item.key.clone());
+        self.sent.set(Some(item.clone()));
         let slide = untrack(|| self.with_theme(&item));
         self.preview.set(Some(item));
         bridge::dispatch(&Action::ShowSlide { slide });

@@ -11,7 +11,7 @@ use ceflyrics_core::state::Action;
 use ceflyrics_core::timers::{ShownTimer, TimerLayout, TimerRun, create_timer_run, remaining_ms};
 use ceflyrics_store::bible::{BibleService, FAVORITE_KEY};
 use ceflyrics_store::bible_import::{BIBLE_EXTENSIONS, BibleImporter};
-use ceflyrics_store::settings::{read_setting_value, write_setting, write_setting_owned};
+use ceflyrics_store::settings::{KEY_BUTTONS_KEY, read_setting_value, write_setting, write_setting_owned};
 use ceflyrics_store::shortcuts::ShortcutService;
 use ceflyrics_store::song_import::{SONG_EXTENSIONS, SongImporter, holyrics_entries};
 use ceflyrics_store::song_search::search_songs;
@@ -24,8 +24,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::app::{App, KEY_BUTTONS_KEY, now_ms};
-use crate::{song_sources, windows};
+use crate::app::{App, now_ms};
+use crate::{song_sources, updates, windows};
 
 type Answer = Result<Value, String>;
 
@@ -92,7 +92,10 @@ impl App {
     pub fn call(&self, method: &str, args: &[Value]) -> Answer {
         match method {
             "app.info" => ok(AppInfo { name: "CEFLYRICS".into(), version: env!("CARGO_PKG_VERSION").into() }),
-            "app.check-updates" => ok(crate::updates::check(self)),
+            "update.get" => ok(self.updates.offer()),
+            "update.download" => ok(updates::download(self)),
+            "update.install" => ok(updates::install(self)),
+            "update.dismiss" => ok(updates::dismiss(self)),
             "window.fullscreen" => {
                 ok(windows::operator(&self.handle).is_some_and(|window| window.is_fullscreen().unwrap_or(false)))
             }
