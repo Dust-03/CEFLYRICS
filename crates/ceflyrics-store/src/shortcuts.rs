@@ -90,6 +90,16 @@ impl<'a> ShortcutService<'a> {
         }))
     }
 
+    /// Todos o ninguno. Los que ya estaban quedan en su lugar.
+    pub fn add_many(&self, references: &[String]) -> Result<()> {
+        let tx = self.db.unchecked_transaction()?;
+        for reference in references {
+            self.add(reference)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn add(&self, reference: &str) -> Result<()> {
         static REF: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"^(?:verse:[\w-]+:\d+|song:\d+|media:\d+)$").unwrap());
@@ -169,6 +179,16 @@ mod tests {
                 listed.iter().map(|item| item.kind).collect::<Vec<_>>(),
                 [ShortcutKind::Media, ShortcutKind::Verse, ShortcutKind::Song]
             );
+
+            // De a muchos: el repetido no se duplica, y con uno inválido no entra ninguno.
+            let many =
+                |list: &[&str]| shortcuts.add_many(&list.iter().map(|item| item.to_string()).collect::<Vec<_>>());
+            shortcuts.remove(ids[0]).unwrap();
+            assert!(many(&["verse:RV1909:43003016", "cualquier cosa"]).is_err());
+            assert_eq!(shortcuts.list().unwrap().len(), 2);
+            many(&["song:5", "verse:RV1909:43003016"]).unwrap();
+            let titles: Vec<_> = shortcuts.list().unwrap().into_iter().map(|item| item.title).collect();
+            assert_eq!(titles, ["foto.png", "Santo", "Juan 3:16 · RV1909"]);
 
             // Si se borra la canción, el atajo deja de aparecer y se elimina de la base.
             songs.remove(5).unwrap();

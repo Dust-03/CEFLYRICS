@@ -25,6 +25,7 @@ use serde_json::Value;
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Emitter};
 
+use crate::copies::Copies;
 use crate::updates::Updates;
 use crate::windows::OutputState;
 
@@ -65,6 +66,7 @@ pub struct App {
     pub keys: Mutex<Vec<KeyButton>>,
     pub output: Mutex<OutputState>,
     pub updates: Updates,
+    pub copies: Copies,
     videos: OnceLock<VideoQueue>,
     lan: OnceLock<LanServer>,
 }
@@ -101,6 +103,7 @@ impl App {
             keys: Mutex::new(keys),
             output: Default::default(),
             updates: Default::default(),
+            copies: Default::default(),
             videos: OnceLock::new(),
             lan: OnceLock::new(),
         }))

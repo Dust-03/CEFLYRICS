@@ -17,7 +17,7 @@ pub fn fts_query(text: &str) -> Option<String> {
 }
 
 fn summary_from_row(row: &Row<'_>) -> rusqlite::Result<SongSummary> {
-    Ok(SongSummary { id: row.get(0)?, title: row.get(1)?, author: row.get(2)? })
+    Ok(SongSummary { id: row.get(0)?, title: row.get(1)?, author: row.get(2)?, line: String::new() })
 }
 
 pub struct SongService<'a> {
@@ -39,11 +39,14 @@ impl<'a> SongService<'a> {
             }
             Some(match_query) => {
                 let mut statement = self.db.prepare(
-                    "SELECT s.id, s.title, s.author FROM songs_fts
+                    "SELECT s.id, s.title, s.author, snippet(songs_fts, 1, '', '', '…', 12) FROM songs_fts
                      JOIN songs s ON s.id = songs_fts.rowid
                      WHERE songs_fts MATCH ?1 ORDER BY rank LIMIT ?2",
                 )?;
-                let rows = statement.query_map(params![match_query, MAX_SONG_RESULTS as i64], summary_from_row)?;
+                let rows = statement.query_map(params![match_query, MAX_SONG_RESULTS as i64], |row| {
+                    let line = row.get::<_, String>(3)?.split_whitespace().collect::<Vec<_>>().join(" ");
+                    Ok(SongSummary { line, ..summary_from_row(row)? })
+                })?;
                 Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
             }
         }

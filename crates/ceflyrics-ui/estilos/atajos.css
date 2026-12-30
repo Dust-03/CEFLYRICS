@@ -147,3 +147,148 @@ kbd.s-atajos {
   color: var(--muted);
   text-align: center;
 }
+
+.filters.s-atajos .add:where(.s-atajos) {
+  margin-left: auto;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+/* Agregar varios: la búsqueda arriba, lo elegido y el botón abajo, y la lista se queda con el resto. */
+.many.s-atajos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.ask.s-atajos {
+  display: grid;
+  gap: 6px;
+}
+
+.ask.s-atajos textarea:where(.s-atajos) {
+  width: 100%;
+  resize: none;
+}
+
+.ask.s-atajos p:where(.s-atajos) {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.results.s-atajos {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.results.s-atajos h3:where(.s-atajos) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.results.s-atajos h3:where(.s-atajos) button:where(.s-atajos) {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.results.s-atajos ul:where(.s-atajos) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.results.s-atajos label:where(.s-atajos) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.results.s-atajos label:where(.s-atajos):hover {
+  background: var(--surface-2);
+}
+
+.results.s-atajos label.saved:where(.s-atajos) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.results.s-atajos input:where(.s-atajos) {
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+}
+
+.results.s-atajos strong:where(.s-atajos) {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.results.s-atajos span:where(.s-atajos) {
+  grid-column: 2;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.results.s-atajos small:where(.s-atajos) {
+  grid-area: 1 / 3 / 3 / 4;
+  font-size: 12px;
+}
+
+.chips.s-atajos {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.chips.s-atajos button:where(.s-atajos) {
+  max-width: 100%;
+  padding: 3px 9px;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions.s-atajos {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.error.s-atajos {
+  margin: 0;
+  font-size: 13px;
+  color: var(--live-text);
+}
+
+.panel[hidden].s-atajos {
+  display: none;
+}

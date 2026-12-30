@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.5.0
+
+- Agregar varios atajos de una vez: en Atajos, el botón **Agregar varios** busca versículos y canciones, se marcan los que hagan falta y entran todos juntos. Acepta varias citas a la vez, como "Juan 3:16; Salmos 23:1-6", y encuentra las canciones por el título o por un pedazo de la letra.
+- Copia automática: una vez por semana se guarda todo solo, en otro disco si hay, y quedan las últimas cuatro. En Configuración, Importar y exportar, se elige la carpeta, se pide una en el momento o se apaga. Si no se puede hacer, avisa un punto en Configuración.
+- Corregido: una copia hecha mientras se editaba una canción podía salir incompleta.
+
 ## 2.4.2
 
 - Corregido: si se abría el programa mientras se actualizaba, quedaba la versión anterior y después decía "No se pudo descargar". Ahora se instala igual.

@@ -12,7 +12,7 @@ Lo que cambió en cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - **Botones de salida:** además de los de siempre, propios, que muestran un texto, una foto o un video; cada uno con la tecla que elijas.
 - **Canciones:** letras con diapositivas por verso y coro.
 - **Medios:** fotos y videos, con sonido en la salida. Se les puede cambiar el nombre.
-- **Atajos:** versículos, canciones y medios guardados con la estrella, el botón **A atajos** o la tecla G, a mano en la barra de título con vista previa.
+- **Atajos:** versículos, canciones y medios guardados con la estrella, el botón **A atajos** o la tecla G, a mano en la barra de título con vista previa. **Agregar varios** suma muchos de una vez, buscando por cita, título o letra.
 - **Temporizadores:** por duración o en cuenta atrás hasta una hora. El que está en marcha se ve en todos los menús, en la
   PC y en el celular, para sacarlo de la pantalla o detenerlo. Mandar algo al aire saca el que está a pantalla completa.
 - **Estilos:** fuentes, grosor, cursiva, interlineado, contorno, colores y fondos, por separado para Biblia y canciones, con modo claro y oscuro en la consola.
@@ -75,6 +75,9 @@ conectados y se puede desvincular cualquiera. El PIN sirve solo para vincular ce
 Todo queda en la PC: canciones, medios, estilos, temporizadores y atajos se guardan en una base local,
 y no se envía nada a internet. **Configuración → Importar y exportar** sirve para sumar canciones y
 biblias, y para pasar todo a otra PC en un solo archivo.
+
+La **copia automática** guarda ese mismo archivo una vez por semana y deja las últimas cuatro. Va a otro disco fijo si
+hay, y si no a la carpeta del usuario; conviene elegir un pendrive o un disco externo. Se recupera con **Importar todo**.
 
 **Buscar en esta PC**, en ese mismo lugar, mira los discos hasta cinco carpetas adentro, y no entra en las de Windows ni en
 las de los programas. Muestra lo que encontró y carga solo lo que elijas. Las canciones que están adentro de Holyrics no son

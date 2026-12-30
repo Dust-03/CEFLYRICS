@@ -350,7 +350,10 @@ impl<'a> BackupService<'a> {
     }
 
     pub fn export(&self, target: &Path) -> Result<DataCounts> {
+        // Todo del mismo instante, aunque alguien edite mientras tanto: si no, la copia podría no cargarse después.
+        let tx = self.db.unchecked_transaction()?;
         let tables = self.export_tables()?;
+        let bibles = self.imported_bibles()?;
         let mut settings = Vec::new();
         {
             let mut statement =
@@ -361,6 +364,8 @@ impl<'a> BackupService<'a> {
                 settings.push(json!({ "key": key, "value_json": value_json }));
             }
         }
+
+        drop(tx);
 
         let mut files: Vec<Value> = Vec::new();
         let mut missing = Vec::new();
@@ -389,7 +394,6 @@ impl<'a> BackupService<'a> {
             }
         }
 
-        let bibles = self.imported_bibles()?;
         let header = json!({
             "format": FORMAT,
             "version": VERSION,

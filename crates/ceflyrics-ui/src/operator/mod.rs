@@ -1,5 +1,7 @@
 //! La consola del operador.
 
+mod add_many;
+mod auto_backup;
 mod bible;
 mod data_request;
 mod film;
@@ -19,7 +21,7 @@ mod update;
 
 use std::collections::HashSet;
 
-use ceflyrics_core::api::{MediaItem, Shortcut, ShortcutKind, SongSearch, ThemeAssignment, media_slide};
+use ceflyrics_core::api::{AutoBackup, MediaItem, Shortcut, ShortcutKind, SongSearch, ThemeAssignment, media_slide};
 use ceflyrics_core::state::{Action, MediaKind, OnAirState, Slide};
 use ceflyrics_core::theme::{ThemeEntry, factory_themes};
 use ceflyrics_core::timers::TimerConfig;
@@ -96,6 +98,8 @@ pub struct Console {
     pub library_rev: RwSignal<u32>,
     /// Las canciones que se buscan en los discos. Sigue aunque se cambie de menú.
     pub song_search: RwSignal<SearchState>,
+    /// La copia que se hace sola: dónde, cuándo fue la última y si falló.
+    pub backup: RwSignal<Option<AutoBackup>>,
     /// Los tamaños de las partes y lo que está oculto.
     pub layout: RwSignal<Layout>,
     /// Las diapositivas que rodean a la elegida. `film_rev` sube cuando cambia una letra.
@@ -132,6 +136,7 @@ impl Console {
             open_verse: RwSignal::new(None),
             library_rev: RwSignal::new(0),
             song_search: RwSignal::new(SearchState::Idle),
+            backup: RwSignal::new(None),
             layout: RwSignal::new(Layout::default()),
             film: RwSignal::new(Vec::new()),
             film_rev: RwSignal::new(0),

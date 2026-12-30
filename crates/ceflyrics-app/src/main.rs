@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod copies;
 mod methods;
 mod queue;
 mod song_sources;
@@ -127,6 +128,7 @@ fn main() {
             windows::create_operator(&app)?;
             windows::start_output(&app);
             updates::start(&app);
+            copies::start(&app);
             Ok(())
         })
         .build(context)

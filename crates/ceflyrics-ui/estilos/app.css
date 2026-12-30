@@ -412,6 +412,22 @@ aside.s-app > :where(.s-app) {
   background: var(--accent);
 }
 
+/* La copia automática falló: un punto llama a entrar a Configuración. */
+.menu.s-app button.alert:where(.s-app) {
+  position: relative;
+}
+
+.menu.s-app button.alert:where(.s-app)::after {
+  position: absolute;
+  top: 7px;
+  left: 28px;
+  width: 9px;
+  height: 9px;
+  content: '';
+  background: var(--live);
+  border-radius: 50%;
+}
+
 @media (max-width: 1160px) {
   .menu.s-app button:where(.s-app) {
     gap: 5px;

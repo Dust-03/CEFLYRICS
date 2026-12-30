@@ -171,3 +171,12 @@ ol.s-datos {
 details.s-datos .actions:where(.s-datos) {
   margin-top: 8px;
 }
+
+#copia-hecha.s-datos {
+  align-self: center;
+  font-size: 13px;
+}
+
+#copia-estado.s-datos .path:where(.s-datos) {
+  overflow-wrap: anywhere;
+}

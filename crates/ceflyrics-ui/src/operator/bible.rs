@@ -27,7 +27,7 @@ const MAX_FOUND: usize = 6;
 pub struct Bible {
     console: Console,
     bibles: RwSignal<Vec<BibleInfo>>,
-    version: RwSignal<String>,
+    pub version: RwSignal<String>,
     books: RwSignal<Vec<BibleBook>>,
     pub query: RwSignal<String>,
     songs_found: RwSignal<Vec<SongSummary>>,

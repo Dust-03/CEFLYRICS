@@ -253,3 +253,46 @@ test('borrar la canción la saca de los atajos', async () => {
   await operator.locator('#tab-atajos').click();
   await expect(cards()).toHaveCount(0);
 });
+
+test('se agregan muchos atajos juntos: citas, y canciones por título o por la letra', async () => {
+  for (const [title, text] of [
+    ['Canción de la mañana', 'Sale el sol en el valle\n\nCantan los pájaros'],
+    ['Otra canción', 'Bajo la lluvia caminamos'],
+    ['Una más', 'Nada que ver'],
+  ]) {
+    await operator.evaluate((song) => window.ceflyrics.songs.save({ author: '', ...song }), { title, text });
+  }
+  await saveVerse();
+  await operator.locator('#tab-atajos').click();
+  await operator.locator('#atajos-varios').click();
+  const search = operator.locator('#varios-buscar');
+  const verses = operator.locator('#varios-versiculos');
+  const songs = operator.locator('#varios-canciones');
+  await expect(songs.locator('li')).toHaveCount(3);
+
+  // Varias citas de una vez. La que ya es atajo no se vuelve a ofrecer, y lo que no existe se avisa.
+  await search.fill('Juan 3:16; Salmos 23:1-3\nqwertyuiop');
+  await expect(verses.locator('li')).toHaveCount(4);
+  await expect(verses.locator('[data-elegir="verse:RV1909:43003016"]')).toBeDisabled();
+  await expect(operator.locator('#varios')).toContainText('No se encontró: qwertyuiop');
+  await verses.getByRole('button', { name: 'Marcar todos' }).click();
+  await expect(operator.locator('#varios-agregar')).toHaveText('Agregar 3 a atajos');
+  expect(await operator.locator('#varios .results').evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+
+  // Por un pedazo de la letra, sin acento y sin el título. Lo de antes sigue marcado.
+  await search.fill('cantan los pajaros');
+  await expect(songs.locator('li')).toHaveCount(1);
+  await expect(songs).toContainText('Canción de la mañana');
+  await expect(songs).toContainText('Cantan los pájaros');
+  await songs.locator('input').check();
+  await search.fill('otra cancion');
+  await expect(songs).toContainText('Otra canción');
+  await songs.locator('input').check();
+  await operator.locator('#varios-elegidos').getByRole('button', { name: 'Quitar Salmos 23:2' }).click();
+  await operator.locator('#varios-agregar').click();
+
+  await expect(operator.locator('#varios')).toHaveCount(0);
+  await expect
+    .poll(titles)
+    .toEqual(['Juan 3:16', 'Salmos 23:1', 'Salmos 23:3', 'Canción de la mañana', 'Otra canción']);
+});

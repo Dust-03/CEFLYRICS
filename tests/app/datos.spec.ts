@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { electron } from './programa';
+import { electron, RUST_EXE } from './programa';
 
 let dir: string;
 let app: ElectronApplication;
@@ -165,4 +165,64 @@ test('una Biblia entera en un archivo .xmm se importa y se usa', async () => {
   await operator.locator('#biblia-version').selectOption('XMLP');
   await operator.locator('#biblia-buscar').fill('jn 3 16');
   await expect(operator.locator('[data-atajo="Juan 3:16"]').locator('xpath=..')).toContainText('Texto desde XML');
+});
+
+const copies = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
+
+test('la copia automática se hace sola, se puede pedir, y avisa si la carpeta no está', async () => {
+  test.skip(!RUST_EXE, 'Solo en la versión en Rust');
+  const pc = join(dir, 'pc');
+  await launch(pc);
+  await operator.evaluate(() => window.ceflyrics.songs.save({ title: 'Santo', author: '', text: 'Letra' }));
+  await operator.locator('#tab-configuracion').click();
+  await operator.locator('#config-datos').click();
+  await expect(operator.locator('#copia-automatica')).toBeChecked();
+  await expect(operator.locator('#copia-estado')).toContainText('Todavía no hay ninguna');
+
+  // La carpeta nueva recibe la primera en el momento. Quedan cuatro, y lo ajeno no se toca.
+  const folder = join(dir, 'pendrive');
+  mkdirSync(folder);
+  const old = (day: number) => `CEFLYRICS-automatica-${process.env.COMPUTERNAME}-2020-01-0${day}.ceflyrics`;
+  for (const name of [1, 2, 3, 4].map(old).concat('fotos.zip')) writeFileSync(join(folder, name), 'x');
+  await pick([folder]);
+  await operator.locator('#copia-carpeta').click();
+  await expect(operator.locator('#copia-hecha')).toBeVisible();
+  await expect(operator.locator('#copia-estado')).toContainText('pendrive');
+  await expect(operator.locator('#copia-estado')).toContainText('Última copia');
+  expect(copies(folder)).toHaveLength(5);
+  expect(copies(folder)).toContain('fotos.zip');
+  expect(copies(folder)).not.toContain(old(1));
+
+  // Con la carpeta imposible de escribir, se avisa también en el menú.
+  rmSync(folder, { recursive: true });
+  writeFileSync(folder, 'ahora es un archivo');
+  await operator.locator('#copia-ahora').click();
+  await expect(operator.locator('#copia-error')).toContainText('No se pudo hacer la copia');
+  await expect(operator.locator('#copia-hecha')).toHaveCount(0);
+  await expect(operator.locator('#tab-configuracion')).toHaveClass(/alert/);
+  rmSync(folder);
+  await app.close();
+
+  // Al abrir, si pasó más de una semana, se hace sola, y es una copia que se puede cargar.
+  mkdirSync(folder);
+  writeFileSync(join(folder, old(4)), 'x');
+  process.env.CEF_BACKUP_WAIT = '500';
+  await launch(pc).finally(() => delete process.env.CEF_BACKUP_WAIT);
+  await expect.poll(() => copies(folder).length).toBe(2);
+  await expect(operator.locator('#tab-configuracion')).not.toHaveClass(/alert/);
+  await app.close();
+  await launch(join(dir, 'otra'));
+  await pick([
+    join(
+      folder,
+      copies(folder).find((name) => name !== old(4))!,
+    ),
+  ]);
+  await operator.locator('#tab-configuracion').click();
+  await operator.locator('#config-datos').click();
+  await operator.locator('#datos-importar').click();
+  await operator.locator('#datos-importar-si').click();
+  await expect(operator.locator('button[data-book="43"]')).toBeVisible();
+  await operator.locator('#tab-canciones').click();
+  await expect(operator.getByText('Santo')).toBeVisible();
 });

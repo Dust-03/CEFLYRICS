@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::app::{App, now_ms};
-use crate::{song_sources, updates, windows};
+use crate::{copies, song_sources, updates, windows};
 
 type Answer = Result<Value, String>;
 
@@ -207,9 +207,10 @@ impl App {
 
             // Los atajos muestran la miniatura de su medio, y hacerla puede tardar.
             "shortcuts.list" => ok(shortcuts(self, &self.open_db()?, |list| list.list())?),
-            "shortcuts.add" | "shortcuts.remove" | "shortcuts.reorder" => {
+            "shortcuts.add" | "shortcuts.add-many" | "shortcuts.remove" | "shortcuts.reorder" => {
                 shortcuts(self, &self.open_db()?, |list| match method {
                     "shortcuts.add" => list.add(args.first().and_then(Value::as_str).unwrap_or("")),
+                    "shortcuts.add-many" => list.add_many(&arg::<Vec<String>>(args, 0).unwrap_or_default()),
                     "shortcuts.remove" => list.remove(id(args).unwrap_or(0)),
                     _ => list.reorder(&arg::<Vec<i64>>(args, 0).unwrap_or_default()),
                 })?;
@@ -247,6 +248,13 @@ impl App {
             }
             "data.import" => match self.pick_files("Importar datos", "Datos de CEFLYRICS", &["ceflyrics"])?.first() {
                 Some(file) => ok(self.import_from(file)?),
+                None => canceled(),
+            },
+            "backup.get" => ok(copies::status(self)?),
+            "backup.set" => ok(copies::turn(self, arg(args, 0)?)?),
+            "backup.now" => ok(copies::copy(self)?),
+            "backup.folder" => match self.pick_folder("Elegí dónde guardar las copias") {
+                Some(folder) => ok(copies::move_to(self, folder)?),
                 None => canceled(),
             },
             "data.import-songs" => {

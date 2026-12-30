@@ -2,6 +2,7 @@ use ceflyrics_core::api::{Shortcut, ShortcutKind};
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
 
+use super::add_many::AddMany;
 use super::{Console, TYPE_FILTERS, Tab, shortcut_item, shortcut_type, type_name};
 use crate::common::Thumb;
 use crate::reorder::Reorder;
@@ -14,7 +15,11 @@ pub fn ShortcutsPanel() -> impl IntoView {
     let shortcuts = console.shortcuts;
     let filter = RwSignal::new("all");
     let reorder = Reorder::new("data-atajo-id");
-    console.on_home(Tab::Shortcuts, move || filter.set("all"));
+    let adding = RwSignal::new(false);
+    console.on_home(Tab::Shortcuts, move || {
+        filter.set("all");
+        adding.set(false);
+    });
     let ordered = Memo::new(move |_| reorder.draft.get().unwrap_or_else(|| shortcuts.get()));
 
     let filters = [("all", "Todo")]
@@ -120,7 +125,7 @@ pub fn ShortcutsPanel() -> impl IntoView {
             .collect();
         if visible.is_empty() {
             let text = if shortcuts.with(Vec::is_empty) {
-                "Tocá la estrella ☆ en un versículo, una canción, una foto o un video para tenerlos acá a mano."
+                "Tocá la estrella ☆ en un versículo, una canción, una foto o un video para tenerlos acá a mano, o Agregar varios para elegir muchos juntos."
             } else {
                 "No hay atajos de este tipo."
             };
@@ -130,8 +135,13 @@ pub fn ShortcutsPanel() -> impl IntoView {
     };
 
     v! {
-        <div class="panel">
-            <div class="filters" role="group" aria-label="Filtrar">{filters}{hint}</div>
+        {move || adding.get().then(|| view! { <AddMany close=Callback::new(move |()| adding.set(false)) /> })}
+        <div class="panel" hidden=adding>
+            <div class="filters" role="group" aria-label="Filtrar">
+                {filters}
+                <button id="atajos-varios" class="add" on:click=move |_| adding.set(true)>"+ Agregar varios"</button>
+                {hint}
+            </div>
             <div class="grid" id="atajos">{grid}</div>
         </div>
     }

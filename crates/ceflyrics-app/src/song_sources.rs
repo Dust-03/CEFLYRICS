@@ -2,23 +2,40 @@
 
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
+use std::ptr::null_mut;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW};
 use windows_sys::Win32::System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOVABLE};
 
 pub const HOLYRICS_PORT: u16 = 8091;
 const MAX_ANSWER: u64 = 200 * 1024 * 1024;
 
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+
+fn drives_of(kinds: &'static [u32]) -> impl Iterator<Item = String> {
+    // SAFETY: es un texto UTF-16 terminado en cero, que vive durante la llamada.
+    let is_kind = |root: &String| kinds.contains(&unsafe { GetDriveTypeW(wide(root).as_ptr()) });
+    ('A'..='Z').map(|letter| format!("{letter}:\\")).filter(is_kind)
+}
+
+// Los de red no: pueden tardar minutos en contestar.
 fn drives() -> impl Iterator<Item = PathBuf> {
-    ('A'..='Z').map(|letter| format!("{letter}:\\")).filter_map(|root| {
-        let wide: Vec<u16> = root.encode_utf16().chain([0]).collect();
-        // SAFETY: es un texto UTF-16 terminado en cero, que vive durante la llamada.
-        let kind = unsafe { GetDriveTypeW(wide.as_ptr()) };
-        // Los de red no: pueden tardar minutos en contestar.
-        matches!(kind, DRIVE_FIXED | DRIVE_REMOVABLE).then(|| root.into())
-    })
+    drives_of(&[DRIVE_FIXED, DRIVE_REMOVABLE]).map(PathBuf::from)
+}
+
+/// El disco fijo con más lugar que no sea el de `other_than`.
+pub fn roomiest_drive(other_than: &Path) -> Option<PathBuf> {
+    let free = |root: &String| {
+        let mut bytes = 0;
+        // SAFETY: el texto termina en cero y `bytes` vive durante la llamada; lo demás no se pide.
+        unsafe { GetDiskFreeSpaceExW(wide(root).as_ptr(), &mut bytes, null_mut(), null_mut()) };
+        bytes
+    };
+    drives_of(&[DRIVE_FIXED]).filter(|root| !other_than.starts_with(root)).max_by_key(free).map(PathBuf::from)
 }
 
 /// Primero lo que está a mano: Escritorio, Documentos y Descargas.
@@ -94,6 +111,15 @@ mod tests {
     use std::net::TcpListener;
 
     use super::*;
+
+    #[test]
+    fn el_disco_de_las_copias_no_es_el_de_los_datos() {
+        for root in drives_of(&[DRIVE_FIXED]).map(PathBuf::from) {
+            let other = roomiest_drive(&root.join("Users"));
+            eprintln!("{} -> {other:?}", root.display());
+            assert_ne!(other, Some(root));
+        }
+    }
 
     // Un Holyrics de mentira, armado con los ejemplos de su documentación pública.
     fn fake(answers: Vec<Value>) -> (u16, std::thread::JoinHandle<Vec<String>>) {

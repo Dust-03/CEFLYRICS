@@ -88,6 +88,9 @@ pub struct SongSummary {
     pub id: i64,
     pub title: String,
     pub author: String,
+    /// Al buscar, el pedazo de la letra donde aparece.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub line: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +198,16 @@ pub struct DataCounts {
     // Solo al exportar: fotos y videos que no están en la carpeta y quedaron fuera de la copia.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub missing: Vec<String>,
+}
+
+/// La copia que se hace sola una vez por semana.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutoBackup {
+    pub on: bool,
+    pub folder: String,
+    /// El día de la última, si hay alguna.
+    pub last: Option<String>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 //! El armazón: la pantalla al aire en el centro y, alrededor, el panel, la vista previa, las
 //! diapositivas y el menú. Cada parte se agranda, se achica y se oculta.
 
-use ceflyrics_core::api::{AppInfo, OutputInfo};
+use ceflyrics_core::api::{AppInfo, AutoBackup, OutputInfo};
 use ceflyrics_core::keys::{KeyAction, KeyButton, default_key_buttons, key_name, press};
 use ceflyrics_core::state::{OnAirState, OutputMode, Slide};
 use leptos::ev;
@@ -32,6 +32,7 @@ use crate::splash::Splash;
 macro_rules! v { ($($t:tt)*) => { view! { class = "s-app", $($t)* } }; }
 
 const THEME_KEY: &str = "cef-theme";
+const BACKUP_FAILED: &str = "La copia automática no se pudo hacer: mirá Importar y exportar";
 
 const MENU: [(Tab, &str, &str, &str); 8] = [
     (Tab::Bible, "biblia", "Biblia", "bible"),
@@ -97,6 +98,7 @@ pub fn App() -> impl IntoView {
         }
     });
     bridge::on("shortcuts", move |_: Value| console.load_shortcuts());
+    bridge::on("auto-backup", move |status: AutoBackup| console.backup.set(Some(status)));
     bridge::on("timers", move |_: Value| console.load_timers());
     bridge::on("media", move |_: Value| {
         console.load_library();
@@ -114,6 +116,11 @@ pub fn App() -> impl IntoView {
     console.load_library();
     console.load_shortcuts();
     console.load_timers();
+    spawn_local(async move {
+        if let Ok(status) = call("backup.get", json!([])).await {
+            console.backup.set(Some(status));
+        }
+    });
     let info = RwSignal::new(None::<AppInfo>);
     spawn_local(async move { info.set(call("app.info", json!([])).await.ok()) });
     let with_windows = RwSignal::new(false);
@@ -257,6 +264,8 @@ pub fn App() -> impl IntoView {
 
     let body = RwSignal::new(String::new());
     let title = RwSignal::new(String::new());
+    let backup_failed =
+        Memo::new(move |_| console.backup.with(|backup| backup.as_ref().is_some_and(|backup| backup.error.is_some())));
     let menu = MENU
         .iter()
         .map(|&(tab, id, label, icon)| {
@@ -264,6 +273,8 @@ pub fn App() -> impl IntoView {
                 <button
                     id=format!("tab-{id}")
                     class:active=move || console.tab.get() == tab
+                    class:alert=move || tab == Tab::Settings && backup_failed.get()
+                    title=move || (tab == Tab::Settings && backup_failed.get()).then_some(BACKUP_FAILED)
                     on:click=move |_| {
                         // Con el panel oculto, el primer toque solo lo vuelve a mostrar.
                         if layout.with_untracked(|layout| layout.open) {

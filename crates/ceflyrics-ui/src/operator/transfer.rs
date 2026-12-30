@@ -4,6 +4,7 @@ use leptos::task::spawn_local;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::auto_backup::AutoBackupSection;
 use super::song_search::{SongFinder, start};
 use super::{Console, REMOVE_FAILED, SearchState};
 use crate::bridge::{self, call};
@@ -244,6 +245,8 @@ pub fn TransferPanel() -> impl IntoView {
                 </p>
                 {everything}
             </section>
+
+            <AutoBackupSection report=report />
         </div>
     }
 }
